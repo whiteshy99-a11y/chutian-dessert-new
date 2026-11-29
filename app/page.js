@@ -25,7 +25,7 @@ const PRODUCTS = [
   {id:"green-grape",name:"綠葡萄小清新",vegetarian:true,image:"/products/green-grape.jpg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180},{label:"10 吋",price:1780}],ingredients:["原味戚風蛋糕","無籽綠葡萄","滑嫩布丁","香草外交官"]},
   {id:"oreo-smile",name:"操灰搭",vegetarian:true,image:"/products/oreo-smile.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:980},{label:"8 吋",price:1280}],ingredients:["可可戚風蛋糕","手熬草莓果醬","滑嫩布丁"]},
   {id:"blueberry-chocolate-smile",name:"藍莓巧克力難哄（水果依季節搭配）",vegetarian:true,image:"/products/blueberry-chocolate-smile.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:980},{label:"8 吋",price:1280}],ingredients:["可可戚風蛋糕","手熬藍莓果醬","滑嫩布丁"]},
-  {id:"mikan-earl-grey",name:"蜜柑伯爵奶凍焙茶",image:"/products/mikan-earl-grey.jpeg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180}],ingredients:["焙茶戚風蛋糕","蜜柑果肉","伯爵奶凍"]},
+  {id:"mikan-earl-grey",name:"蜜柑伯爵奶凍焙茶",nonVegetarian:true,image:"/products/mikan-earl-grey.jpeg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180}],ingredients:["焙茶戚風蛋糕","蜜柑果肉","伯爵奶凍"]},
   {id:"black-cherry-chocolate",name:"黑櫻桃巧克力裸蛋糕",vegetarian:true,image:"/products/black-cherry-chocolate.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1250}],ingredients:["可可戚風蛋糕","巧克力香緹","黑櫻桃","巧克力脆脆"]},
   {id:"ganache-chocolate",name:"甘納許淋面巧克力",vegetarian:true,image:"/products/ganache-chocolate.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1280}],ingredients:["70% 生巧克力","布丁","巧克力戚風蛋糕"]},
   {id:"fruit-naked",name:"水果裸蛋糕（水果依季節搭配）",vegetarian:true,image:"/products/fruit-naked.jpeg",sizes:[{label:"5 吋",price:798},{label:"7 吋",price:1288}],ingredients:["原味戚風蛋糕","當季水果","香緹鮮奶油","香草外交官奶醬"]},
@@ -33,6 +33,7 @@ const PRODUCTS = [
   {id:"strawberry-chantilly",name:"草莓新鮮香緹",vegetarian:true,image:"/products/strawberry-chantilly.jpeg",sizes:[{label:"6 吋",price:880},{label:"8 吋",price:1330}],ingredients:["原味戚風蛋糕","新鮮草莓","手熬草莓果醬","滑嫩布丁"]},
   {id:"strawberry-smile",name:"草莓難哄",vegetarian:true,image:"/products/strawberry-smile.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:880},{label:"8 吋",price:1280}],ingredients:["原味蛋糕","新鮮草莓","布丁","手熬草莓醬"]},
   {id:"strawberry-waterfall",name:"草莓瀑布",vegetarian:true,image:"/products/strawberry-waterfall.png",sizes:[{label:"6 吋",price:1250},{label:"8 吋",price:1680}],ingredients:["原味戚風蛋糕","兩層新鮮草莓","手熬草莓醬","香草蛋奶醬"]},
+  {id:"baileys-tiramisu",name:"貝禮詩提拉米蘇",nonVegetarian:true,image:"/products/baileys-tiramisu.jpg",sizes:[{label:"8 吋",price:1200}],ingredients:["貝禮詩奶酒","手指餅乾","馬茲卡邦乳酪","可可脆脆"]},
   {id:"custom-figure",name:"客製公仔蛋糕",custom:true,image:"/products/custom-1.jpeg",gallery:["/products/custom-1.jpeg","/products/custom-2.jpeg","/products/custom-3.jpeg","/products/custom-4.jpeg","/products/custom-5.jpeg","/products/custom-6.jpeg","/products/custom-7.jpg","/products/custom-8.jpg"],sizes:[{label:"6 吋（含公仔／道具）",price:1250,suffix:"起"},{label:"8 吋（含公仔／道具）",price:1550,suffix:"起"},{label:"6 吋（公仔自備）",price:880},{label:"8 吋（公仔自備）",price:1280}],ingredients:["內餡與主題請透過官方 LINE 討論","客製道具需提前 14～30 個工作天預訂"]}
 ];
 
@@ -61,18 +62,23 @@ const PICKUP_TIMES = Array.from({length:13},(_,i)=>{
   return `${String(Math.floor(total/60)).padStart(2,"0")}:${String(total%60).padStart(2,"0")}`;
 });
 
-function Calendar({year,month, settings, selected, onSelect}) {
+function tiramisuEarliestDate(today=taipeiBookingCutoff().today){
+  const date=new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate()+5);
+  return date.toISOString().slice(0,10);
+}
+function Calendar({year,month, settings, selected, onSelect, tiramisu=false}) {
   const first=new Date(year,month-1,1).getDay(), days=new Date(year,month,0).getDate();
   const cells=Array(first).fill(null).concat(Array.from({length:days},(_,i)=>i+1));
   return <div className="calendar"><div className="week">{["日","一","二","三","四","五","六"].map(x=><b key={x}>{x}</b>)}</div><div className="days">{cells.map((d,i)=>{
-    if(!d)return <span key={`e${i}`}/>; const key=dateKey(year,month,d),cutoff=taipeiBookingCutoff(),sameDay=key===cutoff.today,nextDayAfterCutoff=cutoff.after20&&key===cutoff.tomorrow,closed=key<cutoff.today||settings.closedDates.includes(key)||sameDay||nextDayAfterCutoff,limited=settings.limitedDates.includes(key),active=selected===key;
+    if(!d)return <span key={`e${i}`}/>; const key=dateKey(year,month,d),cutoff=taipeiBookingCutoff(),sameDay=key===cutoff.today,nextDayAfterCutoff=cutoff.after20&&key===cutoff.tomorrow,closed=key<cutoff.today||settings.closedDates.includes(key)||sameDay||nextDayAfterCutoff||(tiramisu&&key<tiramisuEarliestDate(cutoff.today)),limited=settings.limitedDates.includes(key),active=selected===key;
     return <button key={key} className={`${closed?"closed":limited?"limited":"open"} ${active?"active":""}`} disabled={closed} onClick={()=>onSelect(key)}>{d}</button>
   })}</div></div>
 }
 
 function ProductCard({p,onChoose}){
   return <article className={`product-card ${p.seasonalUnavailable?"seasonal-unavailable":""}`}>
-    <div className="product-photo"><img src={p.image} alt={p.name}/>{p.vegetarian&&<span className="veg-tag">蛋奶素</span>}{p.seasonalUnavailable&&<><span className="seasonal-tag">季節限定</span><span className="seasonal-x" aria-hidden="true">×</span></>}</div>
+    <div className="product-photo"><img src={p.image} alt={p.name}/>{p.vegetarian&&<span className="veg-tag">蛋奶素</span>}{p.nonVegetarian&&<span className="veg-tag">葷食{p.id==="baileys-tiramisu"&&"｜需提前5天預訂"}</span>}{p.seasonalUnavailable&&<><span className="seasonal-tag">季節限定</span><span className="seasonal-x" aria-hidden="true">×</span></>}</div>
     <div className="product-body"><h3>{p.name}</h3><p className="price-line">{priceText(p)}</p><ul>{p.ingredients.map(x=><li key={x}>{x}</li>)}</ul>
     {p.custom?<a className="product-action" href="#contact">前往 LINE 討論 →</a>:p.seasonalUnavailable?<span className="product-action product-unavailable">季節限定 ×</span>:<button className="product-action" onClick={()=>onChoose(p.id)}>選擇此品項 →</button>}</div>
   </article>
@@ -84,16 +90,17 @@ export default function Home(){
   const activeMonth=months.find(m=>m.key===monthKey)||months[0];
   useEffect(()=>{if(!months.some(m=>m.key===monthKey))setMonthKey(months[0].key)},[monthKey]);
   const selectedProduct=useMemo(()=>PRODUCTS.find(p=>p.id===productId),[productId]);
+  const tiramisuTooSoon=productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate();
   const cakeBodyOptions=["原味戚風蛋糕","巧克力戚風蛋糕","焙茶戚風蛋糕"];
   const defaultCakeBody=selectedProduct?.ingredients?.find(x=>cakeBodyOptions.includes(x))||"";
   const chosenCakeBody=cakeBody||defaultCakeBody;
-  const hasCakeBodyChoice=selectedProduct&&!selectedProduct.custom&&! ["fruit-basque","lemon-cake"].includes(selectedProduct.id);
+  const hasCakeBodyChoice=selectedProduct&&!selectedProduct.custom&&! ["fruit-basque","lemon-cake","baileys-tiramisu"].includes(selectedProduct.id);
   const strawberryExtraPrice=["2d-cake"].includes(selectedProduct?.id)?({"6 吋":100,"8 吋":150}[cakeSize]||0):0;
   const selectedBasePrice=selectedProduct?.sizes?.find(x=>x.label===cakeSize)?.price||0;
   useEffect(()=>{fetch("/api/settings").then(r=>r.json()).then(d=>setSettings({...defaultSettings,...d})).catch(()=>{});},[]);
   function chooseDate(key){setSelected(key);setOpen(true);setMessage("");setOrderId("")}
-  function chooseProduct(id){setProductId(id);document.querySelector("#calendar")?.scrollIntoView({behavior:"smooth"})}
-  async function submit(e){e.preventDefault();const form=e.currentTarget;setSending(true);setMessage("");setOrderId("");const data=Object.fromEntries(new FormData(form).entries());try{const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,product:selectedProduct?.name||data.product,date:selected,paymentMethod:"bank",cakeBody:hasCakeBodyChoice?chosenCakeBody:"",extraStrawberry:strawberryExtraPrice>0&&extraStrawberry})});const result=await r.json().catch(()=>({}));if(!r.ok)throw new Error(result.error||(r.status>=500?"系統暫時無法建立訂單，請洽官方 LINE 協助。":"訂單資料未通過驗證，請確認填寫內容。"));setOrderId(result.orderId||"");form.reset();setProductId("");setCakeSize("");setCakeBody("");setExtraStrawberry(false)}catch(err){setMessage(err instanceof TypeError?"網路連線異常，請確認連線後重試；重送前請先向店家確認是否已收到訂單。":err instanceof Error?err.message:"訂單送出失敗，請洽官方 LINE 協助。") }finally{setSending(false)}}
+  function chooseProduct(id){setProductId(id);if(id==="baileys-tiramisu"&&selected<tiramisuEarliestDate())setSelected("");document.querySelector("#calendar")?.scrollIntoView({behavior:"smooth"})}
+  async function submit(e){e.preventDefault();if(productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate()){setMessage("貝禮詩提拉米蘇需提前5天預訂，請重新選擇取貨日期。");return;}const form=e.currentTarget;setSending(true);setMessage("");setOrderId("");const data=Object.fromEntries(new FormData(form).entries());try{const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,product:selectedProduct?.name||data.product,date:selected,paymentMethod:"bank",cakeBody:hasCakeBodyChoice?chosenCakeBody:"",extraStrawberry:strawberryExtraPrice>0&&extraStrawberry})});const result=await r.json().catch(()=>({}));if(!r.ok)throw new Error(result.error||(r.status>=500?"系統暫時無法建立訂單，請洽官方 LINE 協助。":"訂單資料未通過驗證，請確認填寫內容。"));setOrderId(result.orderId||"");form.reset();setProductId("");setCakeSize("");setCakeBody("");setExtraStrawberry(false)}catch(err){setMessage(err instanceof TypeError?"網路連線異常，請確認連線後重試；重送前請先向店家確認是否已收到訂單。":err instanceof Error?err.message:"訂單送出失敗，請洽官方 LINE 協助。") }finally{setSending(false)}}
 
   return <>
     <header><a className="brand brand-text" href="#top"><span className="brand-title">✿ 初甜趣</span><span className="brand-subtitle">HANDMADE DESSERT · SINCE 2024</span></a><nav><a href="#calendar">可訂日期</a><a href="#products">商品</a><a href="#custom">客製蛋糕</a><a href="#about">品牌故事</a><a href="#contact">聯絡我們</a></nav></header>
@@ -101,7 +108,7 @@ export default function Home(){
       {settings.announcement&&<div className="announcement">📢 {settings.announcement}</div>}
       <section className="hero hero-photo"><div className="hero-copy"><p className="eyebrow">CHUTIAN BAKE · KAOHSIUNG</p><h1><span>每一口，</span><br/><span className="hero-title-line2">都是手作的溫度</span></h1><p className="lead">動物性鮮奶油、新鮮水果、日本進口麵粉與減糖配方。</p><a className="primary" href="#products">瀏覽商品 →</a><p className="note">奶油不甜膩，是客人最常給初甜趣的回饋。</p></div><div className="hero-fixed-photo"><img src="/products/fruit-season.jpeg" alt="水果季蛋糕"/></div></section>
 
-      <section id="calendar" className="section calendar-section"><p className="eyebrow">AVAILABLE DATES</p><h2>選擇取貨日期</h2><div className="months">{months.map(m=><button key={m.key} className={activeMonth.key===m.key?"on":""} onClick={()=>setMonthKey(m.key)}>{m.label}</button>)}</div><Calendar year={activeMonth.year} month={activeMonth.month} settings={settings} selected={selected} onSelect={chooseDate}/><div className="legend"><span><i className="dot open"/>可預訂</span><span><i className="dot limited"/>剩少量</span><span><i className="dot closed"/>已滿單</span></div><p className="hint">點選可預訂日期填寫訂購資料；灰色日期無法選擇。當日訂單皆視為急單；每日晚上 8:00 後，隔日訂單也視為急單，請先洽官方 LINE 詢問。</p>{settings.lineUrl&&<a className="product-action" href={settings.lineUrl} target="_blank" rel="noreferrer">LINE 詢問急單 →</a>}</section>
+      <section id="calendar" className="section calendar-section"><p className="eyebrow">AVAILABLE DATES</p><h2>選擇取貨日期</h2><div className="months">{months.map(m=><button key={m.key} className={activeMonth.key===m.key?"on":""} onClick={()=>setMonthKey(m.key)}>{m.label}</button>)}</div><Calendar year={activeMonth.year} month={activeMonth.month} settings={settings} selected={selected} onSelect={chooseDate} tiramisu={productId==="baileys-tiramisu"}/>{productId==="baileys-tiramisu"&&<p className="hint">貝禮詩提拉米蘇需提前5天預訂，最早可預訂日期：{tiramisuEarliestDate()}（仍須為可接單日期）。 <button type="button" onClick={()=>setProductId("")}>查看所有蛋糕可訂日期</button></p>}<div className="legend"><span><i className="dot open"/>可預訂</span><span><i className="dot limited"/>剩少量</span><span><i className="dot closed"/>已滿單</span></div><p className="hint">點選可預訂日期填寫訂購資料；灰色日期無法選擇。當日訂單皆視為急單；每日晚上 8:00 後，隔日訂單也視為急單，請先洽官方 LINE 詢問。</p>{settings.lineUrl&&<a className="product-action" href={settings.lineUrl} target="_blank" rel="noreferrer">LINE 詢問急單 →</a>}</section>
 
       <section className="features">{[["♨","動物性鮮奶油","不使用植物性鮮奶油"],["♧","嚴選食材","新鮮水果與日本進口麵粉"],["♢","減糖配方","保留食材原本的香氣"],["♡","小量手作","依訂單製作每一顆蛋糕"]].map(x=><article key={x[1]}><b>{x[0]}</b><h3>{x[1]}</h3><p>{x[2]}</p></article>)}</section>
 
@@ -119,7 +126,8 @@ export default function Home(){
     {settings.lineUrl&&<a className="line-float" href={settings.lineUrl} target="_blank" rel="noreferrer">LINE 客服</a>}
 
     {open&&<div className="modal" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="dialog"><button className="x" onClick={()=>setOpen(false)}>×</button>{orderId?<div className="order-success"><p className="success-icon">✓</p><p className="eyebrow">ORDER RECEIVED</p><h2>訂單已送出</h2><p>您的訂單資料已收到，請完成以下步驟。</p><div className="order-number"><span>訂單編號</span><strong>{orderId}</strong></div><div className="success-steps"><p><b>1.</b> 點下方按鈕前往 LINE</p><p><b>2.</b> LINE 會自動帶入訂單編號，請按「傳送」完成綁定</p><p><b>3.</b> 綁定成功後直接上傳匯款截圖</p><p><b>4.</b> 經店家確認款項後，訂單才正式成立</p></div><div className="success-reminder"><b>提醒您</b><br/>不需要自己輸入訂單編號；進入 LINE 後只要把已帶入的訂單編號傳送出去即可。</div>{settings.lineUrl&&<a className="line-success" href={(()=>{const m=settings.lineUrl.match(/@[A-Za-z0-9._-]+/);return m?`https://line.me/R/oaMessage/${encodeURIComponent(m[0])}/?${encodeURIComponent(orderId)}`:settings.lineUrl})()} target="_blank" rel="noreferrer">前往 LINE 綁定此訂單 →</a>}</div>:<><p className="eyebrow">ORDER FORM</p><h2>填寫訂購資料</h2><p className="selected-date">取貨日期：{selected}</p><form onSubmit={submit}>
-      <label>訂購品項<select name="product" value={productId} onChange={e=>{setProductId(e.target.value);setCakeSize("");setCakeBody("");setExtraStrawberry(false)}} required><option value="">請選擇</option>{PRODUCTS.filter(p=>!p.custom&&!p.seasonalUnavailable).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label>訂購品項<select name="product" value={productId} onChange={e=>{setProductId(e.target.value);setCakeSize("");setCakeBody("");setExtraStrawberry(false)}} required><option value="">請選擇</option>{PRODUCTS.filter(p=>!p.custom&&!p.seasonalUnavailable).map(p=><option key={p.id} value={p.id} disabled={p.id==="baileys-tiramisu"&&selected<tiramisuEarliestDate()}>{p.name}{p.id==="baileys-tiramisu"?"（需提前5天預訂）":""}</option>)}</select></label>
+      {selected<tiramisuEarliestDate()&&<p className="hint">貝禮詩提拉米蘇需提前5天預訂，請選擇 {tiramisuEarliestDate()} 或之後的可接單日期。</p>}
       <div className="two"><label>尺寸<select name="size" required value={cakeSize} onChange={e=>{setCakeSize(e.target.value);setExtraStrawberry(false)}}><option value="">請選擇</option>{selectedProduct?.sizes.map(s=><option key={s.label} value={s.label}>{s.label}｜{money(s.price)}{s.suffix?` ${s.suffix}`:""}</option>)}</select></label><label>取貨時間<select name="pickupTime" required><option value="">請選擇</option>{PICKUP_TIMES.map(t=><option key={t} value={t}>{t}</option>)}</select></label></div>
       {hasCakeBodyChoice&&<label>蛋糕體口味<select name="cakeBody" value={chosenCakeBody} onChange={e=>setCakeBody(e.target.value)} required><option value="">請選擇蛋糕體</option>{cakeBodyOptions.map(flavor=><option key={flavor} value={flavor}>{flavor}</option>)}</select></label>}
       {["2d-cake"].includes(selectedProduct?.id)&&strawberryExtraPrice>0&&<label className="agree"><input type="checkbox" checked={extraStrawberry} onChange={e=>setExtraStrawberry(e.target.checked)}/>內餡加購｜新鮮草莓 +{money(strawberryExtraPrice)}（增加蛋糕內餡的草莓，非表面裝飾）</label>}
@@ -129,7 +137,7 @@ export default function Home(){
       <div className="two"><label>姓名<input name="name" required/></label><label>電話<input name="phone" inputMode="tel" required/></label></div><label>LINE 顯示名稱<input name="lineName" placeholder="方便店家核對聯絡"/></label>
       <div className="payment-summary"><span>付款方式</span><strong>銀行轉帳匯款</strong></div>
       <div className="bank-card"><h3>銀行匯款資訊</h3><p><b>銀行：</b>{settings.bankName}</p><p><b>代碼：</b>{settings.bankCode}</p><p><b>帳號：</b>{settings.bankAccount}</p><button type="button" className="copy-bank" onClick={()=>navigator.clipboard?.writeText(settings.bankAccount)}>複製帳號</button><small>送出訂單後，請加入 LINE 客服並提供訂單編號、上傳付款截圖；經店家確認後訂單才會成立。</small></div>
-      <label>蛋糕文字／蠟燭／盤叉／其他備註<textarea name="note" rows="4"/></label><label className="agree"><input type="checkbox" required/>我了解送出後仍須由店家確認，才算正式成立訂單。</label>{message&&<div className="form-error">{message}</div>}<button className="primary submit" disabled={sending}>{sending?"傳送中…":"送出訂單"}</button>
+      <label>蛋糕文字／蠟燭／盤叉／其他備註<textarea name="note" rows="4"/></label><label className="agree"><input type="checkbox" required/>我了解送出後仍須由店家確認，才算正式成立訂單。</label>{message&&<div className="form-error">{message}</div>}<button className="primary submit" disabled={sending||tiramisuTooSoon}>{sending?"傳送中…":"送出訂單"}</button>
     </form></>}</div></div>}
   </>
 }
