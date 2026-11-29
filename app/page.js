@@ -30,7 +30,7 @@ const PRODUCTS = [
   {id:"ganache-chocolate",name:"甘納許淋面巧克力",vegetarian:true,image:"/products/ganache-chocolate.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1280}],ingredients:["70% 生巧克力","布丁","巧克力戚風蛋糕"]},
   {id:"fruit-naked",name:"水果裸蛋糕（水果依季節搭配）",vegetarian:true,image:"/products/fruit-naked.jpeg",sizes:[{label:"5 吋",price:798},{label:"7 吋",price:1288}],ingredients:["原味戚風蛋糕","當季水果","香緹鮮奶油","香草外交官奶醬"]},
   {id:"green-grape-naked",name:"綠葡萄裸蛋糕",vegetarian:true,image:"/products/green-grape-naked.jpg",sizes:[{label:"5 吋",price:798},{label:"7 吋",price:1280}],ingredients:["無籽綠葡萄","原味戚風蛋糕","香草蛋奶醬","香緹鮮奶油"]},
-  {id:"strawberry-chantilly",name:"草莓香緹",vegetarian:true,image:"/products/strawberry-chantilly.jpeg",sizes:[{label:"6 吋",price:780},{label:"8 吋",price:1180}],ingredients:["原味戚風蛋糕","手熬草莓果醬","滑嫩布丁"]},
+  {id:"strawberry-chantilly",name:"草莓新鮮香緹",vegetarian:true,image:"/products/strawberry-chantilly.jpeg",sizes:[{label:"6 吋",price:880},{label:"8 吋",price:1330}],ingredients:["原味戚風蛋糕","新鮮草莓","手熬草莓果醬","滑嫩布丁"]},
   {id:"strawberry-smile",name:"草莓難哄",vegetarian:true,image:"/products/strawberry-smile.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:880},{label:"8 吋",price:1280}],ingredients:["原味蛋糕","新鮮草莓","布丁","手熬草莓醬"]},
   {id:"strawberry-waterfall",name:"草莓瀑布",vegetarian:true,image:"/products/strawberry-waterfall.png",sizes:[{label:"6 吋",price:1250},{label:"8 吋",price:1680}],ingredients:["原味戚風蛋糕","兩層新鮮草莓","手熬草莓醬","香草蛋奶醬"]},
   {id:"custom-figure",name:"客製公仔蛋糕",custom:true,image:"/products/custom-1.jpeg",gallery:["/products/custom-1.jpeg","/products/custom-2.jpeg","/products/custom-3.jpeg","/products/custom-4.jpeg","/products/custom-5.jpeg","/products/custom-6.jpeg","/products/custom-7.jpg","/products/custom-8.jpg"],sizes:[{label:"6 吋（含公仔／道具）",price:1250,suffix:"起"},{label:"8 吋（含公仔／道具）",price:1550,suffix:"起"},{label:"6 吋（公仔自備）",price:880},{label:"8 吋（公仔自備）",price:1280}],ingredients:["內餡與主題請透過官方 LINE 討論","客製道具需提前 14～30 個工作天預訂"]}
@@ -88,7 +88,7 @@ export default function Home(){
   const defaultCakeBody=selectedProduct?.ingredients?.find(x=>cakeBodyOptions.includes(x))||"";
   const chosenCakeBody=cakeBody||defaultCakeBody;
   const hasCakeBodyChoice=selectedProduct&&!selectedProduct.custom&&! ["fruit-basque","lemon-cake"].includes(selectedProduct.id);
-  const strawberryExtraPrice=["strawberry-chantilly","2d-cake"].includes(selectedProduct?.id)?({"6 吋":100,"8 吋":150}[cakeSize]||0):0;
+  const strawberryExtraPrice=["2d-cake"].includes(selectedProduct?.id)?({"6 吋":100,"8 吋":150}[cakeSize]||0):0;
   const selectedBasePrice=selectedProduct?.sizes?.find(x=>x.label===cakeSize)?.price||0;
   useEffect(()=>{fetch("/api/settings").then(r=>r.json()).then(d=>setSettings({...defaultSettings,...d})).catch(()=>{});},[]);
   function chooseDate(key){setSelected(key);setOpen(true);setMessage("");setOrderId("")}
@@ -122,7 +122,7 @@ export default function Home(){
       <label>訂購品項<select name="product" value={productId} onChange={e=>{setProductId(e.target.value);setCakeSize("");setCakeBody("");setExtraStrawberry(false)}} required><option value="">請選擇</option>{PRODUCTS.filter(p=>!p.custom&&!p.seasonalUnavailable).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <div className="two"><label>尺寸<select name="size" required value={cakeSize} onChange={e=>{setCakeSize(e.target.value);setExtraStrawberry(false)}}><option value="">請選擇</option>{selectedProduct?.sizes.map(s=><option key={s.label} value={s.label}>{s.label}｜{money(s.price)}{s.suffix?` ${s.suffix}`:""}</option>)}</select></label><label>取貨時間<select name="pickupTime" required><option value="">請選擇</option>{PICKUP_TIMES.map(t=><option key={t} value={t}>{t}</option>)}</select></label></div>
       {hasCakeBodyChoice&&<label>蛋糕體口味<select name="cakeBody" value={chosenCakeBody} onChange={e=>setCakeBody(e.target.value)} required><option value="">請選擇蛋糕體</option>{cakeBodyOptions.map(flavor=><option key={flavor} value={flavor}>{flavor}</option>)}</select></label>}
-      {["strawberry-chantilly","2d-cake"].includes(selectedProduct?.id)&&strawberryExtraPrice>0&&<label className="agree"><input type="checkbox" checked={extraStrawberry} onChange={e=>setExtraStrawberry(e.target.checked)}/>內餡加購｜新鮮草莓 +{money(strawberryExtraPrice)}（增加蛋糕內餡的草莓，非表面裝飾）</label>}
+      {["2d-cake"].includes(selectedProduct?.id)&&strawberryExtraPrice>0&&<label className="agree"><input type="checkbox" checked={extraStrawberry} onChange={e=>setExtraStrawberry(e.target.checked)}/>內餡加購｜新鮮草莓 +{money(strawberryExtraPrice)}（增加蛋糕內餡的草莓，非表面裝飾）</label>}
       {selectedBasePrice>0&&<div className="payment-summary"><span>蛋糕及加購總金額</span><strong>{money(selectedBasePrice+(extraStrawberry?strawberryExtraPrice:0))}</strong></div>}
       <input type="hidden" name="productName" value={selectedProduct?.name||""}/>
       <div className="two"><label>用途<select name="occasion"><option>生日</option><option>彌月</option><option>節慶</option><option>公司活動</option><option>其他</option></select></label></div>
