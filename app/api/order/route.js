@@ -94,6 +94,16 @@ export async function POST(req) {
     // 與官網商品尺寸／價格一致；已下架的草莓花園不可再送單。
     const productName = String(data.product || "").trim();
     const productSize = String(data.size || "").trim();
+    if (productName === "貝禮詩提拉米蘇") {
+      const earliest = new Date(`${taipeiToday}T00:00:00Z`);
+      earliest.setUTCDate(earliest.getUTCDate() + 5);
+      const earliestKey = earliest.toISOString().slice(0, 10);
+      const parsed = new Date(`${requestedDate}T00:00:00Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== requestedDate || requestedDate < earliestKey) {
+        return NextResponse.json({ error: `貝禮詩提拉米蘇需提前5天預訂，最早可預訂日期為 ${earliestKey}。` }, { status: 400 });
+      }
+    }
+
     if (productName === "草莓香緹" || !productPrices[productName] || !Object.prototype.hasOwnProperty.call(productPrices[productName], productSize)) {
       return NextResponse.json({ error: "商品或尺寸已變更，請重新選擇訂購品項。" }, { status: 400 });
     }
