@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { getOrders } from "../../../../lib/orders";
+import { getOrders, redis } from "../../../../lib/orders";
 import {
-  clientMonthData,
+  clientMonthData, getExtraProducts, rememberExtras, saveExtraProducts,
   getOnsiteMonth,
   getOnsiteProducts,
   saveDailyOnsiteSales,
@@ -29,11 +29,14 @@ async function payload(month) {
   const products = await getOnsiteProducts();
   const [monthData, orders] = await Promise.all([getOnsiteMonth(selectedMonth, products), getOrders()]);
   const onsiteSummary = summarizeOnsiteMonth(monthData, products);
-  const websiteSummary = summarizeWebsiteMonth(orders, selectedMonth);
+  const raw = await redis(["get", "chutian:revenue-overrides:v1"]);
+  const overrides = raw?.result ? JSON.parse(raw.result) : {};
+  const websiteSummary = summarizeWebsiteMonth(orders, selectedMonth, overrides);
   const clientData = clientMonthData(monthData);
   return {
     month: selectedMonth,
     products,
+    extraProducts: await getExtraProducts(monthData),
     ...clientData,
     onsiteSummary,
     websiteSummary,
@@ -49,8 +52,20 @@ export async function POST(req) {
     }
     const action = String(body.action || "load");
     if (action === "saveProducts") await saveOnsiteProducts(body.products || []);
+    if (action === "saveExtraProducts") await saveExtraProducts(body.products || []);
+    if (action === "saveRevenueAmount") {
+      const amount=Number(body.amount);
+      const order=(await getOrders()).find(o=>o.orderId===body.orderId && o.status==="已付款");
+      if (!order || !Number.isFinite(amount) || amount<=0) throw new Error("請輸入有效的已付款訂單金額");
+      const raw=await redis(["get","chutian:revenue-overrides:v1"]);
+      const overrides=raw?.result?JSON.parse(raw.result):{};
+      overrides[order.orderId]=amount;
+      if (!await redis(["set","chutian:revenue-overrides:v1",JSON.stringify(overrides)])) throw new Error("金額儲存失敗");
+    }
     if (action === "saveDaily") {
+      const previous=await getOnsiteMonth(String(body.date).slice(0,7));
       await saveDailyOnsiteSales(String(body.date || ""), body.quantities || {}, body.extras || []);
+      await rememberExtras(body.extras || [],previous);
     }
     return NextResponse.json(await payload(body.month));
   } catch (error) {
