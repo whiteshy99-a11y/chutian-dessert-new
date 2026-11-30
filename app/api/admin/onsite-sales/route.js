@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOrders, redis } from "../../../../lib/orders";
 import {
-  clientMonthData, getExtraProducts, rememberExtras, saveExtraProducts,
+  clientMonthData, getExtraProducts, saveExtraProducts,
   getOnsiteMonth,
   getOnsiteProducts,
   saveDailyOnsiteSales,
@@ -26,7 +26,7 @@ function currentMonth() {
 
 async function payload(month) {
   const selectedMonth = /^\d{4}-\d{2}$/.test(String(month || "")) ? month : currentMonth();
-  const products = await getOnsiteProducts();
+  const products = await getOnsiteProducts(selectedMonth);
   const [monthData, orders] = await Promise.all([getOnsiteMonth(selectedMonth, products), getOrders()]);
   const onsiteSummary = summarizeOnsiteMonth(monthData, products);
   const raw = await redis(["get", "chutian:revenue-overrides:v1"]);
@@ -51,7 +51,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "後台密碼錯誤。" }, { status: 401 });
     }
     const action = String(body.action || "load");
-    if (action === "saveProducts") await saveOnsiteProducts(body.products || []);
+    if (action === "saveProducts") await saveOnsiteProducts(body.products || [], body.month);
     if (action === "saveExtraProducts") await saveExtraProducts(body.products || []);
     if (action === "saveRevenueAmount") {
       const amount=Number(body.amount);
@@ -63,9 +63,7 @@ export async function POST(req) {
       if (!await redis(["set","chutian:revenue-overrides:v1",JSON.stringify(overrides)])) throw new Error("金額儲存失敗");
     }
     if (action === "saveDaily") {
-      const previous=await getOnsiteMonth(String(body.date).slice(0,7));
       await saveDailyOnsiteSales(String(body.date || ""), body.quantities || {}, body.extras || []);
-      await rememberExtras(body.extras || [],previous);
     }
     return NextResponse.json(await payload(body.month));
   } catch (error) {
