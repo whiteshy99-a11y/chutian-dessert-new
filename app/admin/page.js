@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { openOrderPrint } from "../../lib/order-print";
 import { getOrderAmounts } from "../../lib/order-line-message";
 import { printState, pickupMatches, comparePickup, matchesPrint } from "../../lib/order-print-state";
 
+const salesCategories=["小蛋糕","大蛋糕","飲品","加購","其他"];
 const statusOptions=["全部","待付款","已付款","已取消"];
 const statusIcon={"待付款":"🟡","已付款":"🟢","已取消":"🔴"};
 function formatTaipei(value){if(!value)return "—";try{return new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(value))}catch{return value}}
@@ -63,8 +64,8 @@ export default function Admin(){
   const [onsiteDate,setOnsiteDate]=useState(taipeiDate());
   const [onsiteQuantities,setOnsiteQuantities]=useState({});
   const [onsiteExtras,setOnsiteExtras]=useState([]);
-  const newExtraId=useRef(null);
-  useEffect(()=>{if(newExtraId.current){const input=document.getElementById(newExtraId.current);if(input){input.focus();newExtraId.current=null;}}},[onsiteExtras]);
+  const [salesFilter,setSalesFilter]=useState("全部商品");
+  const [editingProduct,setEditingProduct]=useState(null);
   const [revenueMonth,setRevenueMonth]=useState(taipeiMonth());
   const [revenueData,setRevenueData]=useState(null);
   const [salesWorking,setSalesWorking]=useState(false);
@@ -166,58 +167,47 @@ export default function Admin(){
   }
   const sortGesture=useRef(null);
   const [sortingId,setSortingId]=useState(null);
-  function startProductSort(e,id,group="fixed"){
-    if(salesWorking||sortGesture.current||e.button!==0)return;
-    e.preventDefault();
-    const el=e.currentTarget.closest(".daily-product-list");
-    const original=group==="fixed"?onsiteProducts:(revenueData?.extraProducts||[]);
-    const g={id:String(id),group,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false,original,next:original};
-    sortGesture.current=g;
-    el.setPointerCapture(e.pointerId);
-    g.timer=setTimeout(()=>{if(sortGesture.current===g){g.active=true;setSortingId(`${group}:${id}`);}},500);
+  async function persistProducts(products){
+    setSalesWorking(true);
+    try{
+      const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:"saveProducts",products,month:revenueMonth})});
+      const j=await r.json();if(!r.ok)throw new Error(j.error||"商品儲存失敗");
+      setRevenueData(j);setOnsiteProducts(j.products||products);setMsg("商品設定已儲存。");return true;
+    }catch(e){setMsg(e.message||"商品儲存失敗");return false;}finally{setSalesWorking(false);}
   }
-  function applySort(g,items){
-    if(g.group==="fixed")setOnsiteProducts(items);
-    else setRevenueData(old=>({...old,extraProducts:items}));
+  function startProductSort(e,id){
+    if(salesWorking||sortGesture.current||e.button!==0)return;
+    e.preventDefault();const el=e.currentTarget.closest(".unified-sales-list");
+    sortGesture.current={id,pointer:e.pointerId,original:onsiteProducts,next:onsiteProducts};
+    el.setPointerCapture(e.pointerId);setSortingId(id);
   }
   function moveProductSort(e){
     const g=sortGesture.current;if(!g||g.pointer!==e.pointerId)return;
-    if(!g.active){if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>12){clearTimeout(g.timer);sortGesture.current=null;}return;}
-    const rows=[...document.querySelectorAll(`[data-sort-group="${g.group}"]`)];
-    const target=rows.find(row=>{const r=row.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<=r.bottom;});
-    if(!target)return;
-    const id=target.dataset.sortId;if(id===g.id)return;
-    const key=p=>String(g.group==="fixed"?p.id:p.name);
-    const a=[...g.next],from=a.findIndex(p=>key(p)===g.id),to=a.findIndex(p=>key(p)===id);
-    if(from<0||to<0)return;
-    const [item]=a.splice(from,1);a.splice(to,0,item);g.next=a;applySort(g,a);
+    const target=[...document.querySelectorAll("[data-unified-sort]")].find(row=>{const r=row.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<=r.bottom;});
+    if(!target||target.dataset.unifiedSort===g.id)return;
+    const a=[...g.next],from=a.findIndex(p=>p.id===g.id),to=a.findIndex(p=>p.id===target.dataset.unifiedSort);
+    if(from<0||to<0)return;const [item]=a.splice(from,1);a.splice(to,0,item);g.next=a;setOnsiteProducts(a);
   }
   async function endProductSort(e,cancel=false){
     const g=sortGesture.current;if(!g||g.pointer!==e.pointerId)return;
-    clearTimeout(g.timer);sortGesture.current=null;setSortingId(null);
-    if(!g.active)return;
-    if(cancel){applySort(g,g.original);return;}
-    if(g.next===g.original)return;
-    setSalesWorking(true);setMsg("儲存商品排序中…");
-    try{
-      const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:g.group==="fixed"?"saveProducts":"saveExtraProducts",products:g.next,month:revenueMonth})});
-      const j=await r.json();if(!r.ok)throw new Error(j.error||"排序儲存失敗");
-      setRevenueData(j);if(g.group==="fixed")setOnsiteProducts(j.products||g.next);setMsg("商品排序已儲存。");
-    }catch(err){applySort(g,g.original);setMsg(err.message||"排序儲存失敗，請重試。");}finally{setSalesWorking(false);}
+    sortGesture.current=null;setSortingId(null);
+    if(cancel){setOnsiteProducts(g.original);return;}
+    if(g.next!==g.original && !await persistProducts(g.next))setOnsiteProducts(g.original);
   }
-  async function saveOnsiteProducts(){
-    setSalesWorking(true);setMsg("儲存現場品項中…");
-    const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:"saveProducts",products:onsiteProducts,month:revenueMonth})});
-    const j=await r.json();
-    if(r.ok){setRevenueData(j);setOnsiteProducts(j.products||[]);setOnsiteQuantities(j.daily?.[onsiteDate]||{});setOnsiteExtras(j.extrasByDate?.[onsiteDate]||[]);setMsg("現場小蛋糕品項已儲存。");}else setMsg(j.error||"品項儲存失敗");
-    setSalesWorking(false);
+  async function saveProductEditor(e){
+    e.preventDefault();if(!editingProduct?.name.trim())return;
+    const next={...editingProduct,name:editingProduct.name.trim(),price:Number(editingProduct.price)};
+    if(!Number.isFinite(next.price)||next.price<0)return;
+    const list=onsiteProducts.some(p=>p.id===next.id)?onsiteProducts.map(p=>p.id===next.id?next:p):[...onsiteProducts,next];
+    if(await persistProducts(list))setEditingProduct(null);
   }
   async function saveDailySales(){
-    setSalesWorking(true);setMsg("儲存今日現場銷售中…");
-    const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:"saveDaily",date:onsiteDate,quantities:onsiteQuantities,extras:onsiteExtras,month:revenueMonth})});
-    const j=await r.json();
-    if(r.ok){setRevenueData(j);setOnsiteQuantities(j.daily?.[onsiteDate]||{});setOnsiteExtras(j.extrasByDate?.[onsiteDate]||[]);setMsg(`${onsiteDate} 現場銷售已儲存。`);}else setMsg(j.error||"現場銷售儲存失敗");
-    setSalesWorking(false);
+    if(revenueData?.month!==revenueMonth||!onsiteDate.startsWith(`${revenueMonth}-`)){setMsg("請先重新載入月份資料。");return;}
+    setSalesWorking(true);setMsg("儲存現場銷售中…");
+    try{const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:"saveDaily",date:onsiteDate,quantities:onsiteQuantities,extras:onsiteExtras,month:revenueMonth})});
+      const j=await r.json();if(!r.ok)throw new Error(j.error||"現場銷售儲存失敗");
+      setRevenueData(j);setOnsiteProducts(j.products||[]);setOnsiteQuantities(j.daily?.[onsiteDate]||{});setOnsiteExtras(j.extrasByDate?.[onsiteDate]||[]);setMsg(`${onsiteDate} 現場銷售已儲存。`);
+    }catch(e){setMsg(e.message||"現場銷售儲存失敗");}finally{setSalesWorking(false);}
   }
   async function supplementAmount(orderId){
     const value=window.prompt(`請輸入 ${orderId} 實際收款總金額（含加購）`);
@@ -226,14 +216,9 @@ export default function Admin(){
     setSalesWorking(true);
     try{const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:"saveRevenueAmount",orderId,amount:Number(value),month:revenueMonth})});const j=await r.json();if(!r.ok)throw new Error(j.error);setRevenueData(j);setMsg("已補登營收金額");}catch(e){setMsg(e.message||"補登失敗");}finally{setSalesWorking(false);}
   }
-  async function configureExtra(item){
-    const value=window.prompt("輸入新單價，或輸入 0 停用品項",String(item.price));if(value===null)return;
-    const price=Number(value);if(!Number.isFinite(price)||price<0)return;
-    const products=(revenueData?.extraProducts||[]).map(p=>p.name===item.name?{...p,price:price||p.price,active:price>0}:p);
-    setSalesWorking(true);try{const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:"saveExtraProducts",products,month:revenueMonth})});const j=await r.json();if(!r.ok)throw new Error(j.error);setRevenueData(j);}catch(e){setMsg(e.message||"儲存失敗");}finally{setSalesWorking(false);}
-  }
-  function changeOnsiteDate(date){setOnsiteDate(date);setOnsiteQuantities(revenueData?.daily?.[date]||{});setOnsiteExtras(revenueData?.extrasByDate?.[date]||[]);}
+  function changeOnsiteDate(date){if(!date||!date.startsWith(`${revenueMonth}-`))return;setOnsiteDate(date);setOnsiteQuantities(revenueData?.daily?.[date]||{});setOnsiteExtras(revenueData?.extrasByDate?.[date]||[]);}
   async function changeRevenueMonth(month){
+    if(!/^\d{4}-\d{2}$/.test(month))return;
     setRevenueMonth(month);
     const nextDate=onsiteDate.startsWith(`${month}-`)?onsiteDate:`${month}-01`;
     setOnsiteDate(nextDate);
@@ -243,9 +228,18 @@ export default function Admin(){
     if(r.ok){setRevenueData(j);setOnsiteProducts(j.products||[]);setOnsiteQuantities(j.daily?.[nextDate]||{});setOnsiteExtras(j.extrasByDate?.[nextDate]||[]);}else setMsg(j.error||"營收資料讀取失敗");
     setSalesWorking(false);
   }
-  const fixedTodayTotal=useMemo(()=>onsiteProducts.reduce((sum,p)=>sum+Number(onsiteQuantities[p.id]||0)*Number(p.price||0),0),[onsiteProducts,onsiteQuantities]);
-  const extrasTodayTotal=useMemo(()=>onsiteExtras.reduce((sum,item)=>sum+Number(item.price||0)*Number(item.quantity||0),0),[onsiteExtras]);
-  const onsiteTodayTotal=fixedTodayTotal+extrasTodayTotal;
+  const dailyPrice=p=>revenueData?.daily?.[onsiteDate]?.[p.id] ? (revenueData?.pricesByDate?.[onsiteDate]?.[p.id]??p.price) : p.price;
+  const dailyCategory=p=>revenueData?.categoriesByDate?.[onsiteDate]?.[p.id]||p.category;
+  const extraCategory=x=>x.category||onsiteProducts.find(p=>p.legacyExtraName===x.name)?.category||"其他";
+  const matchingExtra=p=>{const matches=onsiteExtras.filter(x=>x.name===p.legacyExtraName);return matches.length===1&&matches[0].price===dailyPrice(p)&&extraCategory(matches[0])===dailyCategory(p)&&!onsiteQuantities[p.id]?matches[0]:null;};
+  const activeProducts=onsiteProducts.filter(p=>p.active!==false);
+  const matchedExtras=new Set(activeProducts.map(p=>matchingExtra(p)?.id).filter(Boolean));
+  const historicalExtras=onsiteExtras.filter(x=>!matchedExtras.has(x.id));
+  const dailyTotals=Object.fromEntries(salesCategories.map(c=>[c,{quantity:0,revenue:0}]));
+  for(const p of onsiteProducts){const q=Number(onsiteQuantities[p.id]||0),c=dailyCategory(p);if(dailyTotals[c]){dailyTotals[c].quantity+=q;dailyTotals[c].revenue+=q*dailyPrice(p);}}
+  for(const x of onsiteExtras){const c=extraCategory(x);if(dailyTotals[c]){dailyTotals[c].quantity+=x.quantity;dailyTotals[c].revenue+=x.quantity*x.price;}}
+  const onsiteTodayTotal=Object.values(dailyTotals).reduce((sum,c)=>sum+c.revenue,0);
+  function updateSalesQuantity(p,value){const q=Math.max(0,Math.floor(Number(value)||0));const extra=matchingExtra(p);if(extra){setOnsiteExtras(old=>old.map(x=>x.id===extra.id?{...x,quantity:q}:x).filter(x=>x.quantity>0));}else setOnsiteQuantities(old=>({...old,[p.id]:q}));}
   const dailyRevenueRows=useMemo(()=>{
     const websiteDays=revenueData?.websiteSummary?.days||[];
     const onsiteDays=revenueData?.onsiteSummary?.days||[];
@@ -332,34 +326,42 @@ export default function Admin(){
     <button className="primary" onClick={save}>儲存網站設定</button>
 
     <section><h2>現場銷售與每月營收</h2>
-      <p className="privacy">此區只會出現在後台，不會顯示在客人看到的官網。固定小蛋糕只輸入數量；臨時販售的大蛋糕或其他商品可在當天另外新增。</p>
+      <p className="privacy">此區僅供後台登記現場成交商品，官網訂單請勿重複登記。</p>
       <div className="revenue-month-row"><label>查看月份<input type="month" value={revenueMonth} onChange={e=>changeRevenueMonth(e.target.value)}/></label><button type="button" onClick={()=>loadSales(password,revenueMonth)} disabled={salesWorking}>重新整理營收</button></div>
-      <div className="revenue-cards revenue-cards4"><div><span>官網已付款</span><b>{money(revenueData?.websiteSummary?.revenue)}</b><small>{revenueData?.websiteSummary?.count||0} 筆訂單</small></div><div><span>現場固定商品</span><b>{money(revenueData?.onsiteSummary?.fixedRevenue)}</b><small>{revenueData?.onsiteSummary?.fixedQuantity||0} 個</small></div><div><span>現場其他／大蛋糕</span><b>{money(revenueData?.onsiteSummary?.extraRevenue)}</b><small>{revenueData?.onsiteSummary?.extraQuantity||0} 個</small></div><div className="grand"><span>本月總營業額</span><b>{money(revenueData?.totalRevenue)}</b><small>官網＋全部現場銷售</small></div></div>
+      <div className="revenue-cards"><div><span>官網已付款</span><b>{money(revenueData?.websiteSummary?.revenue)}</b><small>{revenueData?.websiteSummary?.count||0} 筆訂單</small></div><div><span>現場銷售</span><b>{money(revenueData?.onsiteSummary?.revenue)}</b><small>{revenueData?.onsiteSummary?.quantity||0} 件</small></div><div className="grand"><span>本月總營業額</span><b>{money(revenueData?.totalRevenue)}</b><small>官網＋全部現場銷售</small></div></div>
+      <h3>{revenueMonth} 現場分類營收</h3><div className="sales-category-totals">{salesCategories.map(c=><div key={c}><span>{c}</span><b>{money(revenueData?.onsiteSummary?.categories?.[c]?.revenue)}</b><small>{revenueData?.onsiteSummary?.categories?.[c]?.quantity||0} 件</small></div>)}</div>
       {revenueData?.websiteSummary?.unpriced?.length>0&&<p className="revenue-warning">有 {revenueData.websiteSummary.unpriced.length} 筆已付款官網訂單無法自動辨識價格，未計入官網營收：{revenueData.websiteSummary.unpriced.map(id=><button key={id} type="button" disabled={salesWorking} onClick={()=>supplementAmount(id)}>{id} 補登金額</button>)}</p>}
       {dailyRevenueRows.length>0&&<details className="monthly-breakdown daily-revenue-overview" open><summary>{revenueMonth} 每日總營收（官網＋現場）</summary>
         <div className="daily-revenue-table"><div className="daily-revenue-header"><span>日期</span><span>官網已付款</span><span>現場銷售</span><span>當日總營收</span></div>
         {dailyRevenueRows.map(day=><details className="daily-revenue-row" key={`revenue-${day.date}`}><summary><span>{day.date.slice(5).replace("-","/")}</span><span>{money(day.websiteRevenue)}<small>{day.websiteCount?`${day.websiteCount} 筆`:""}</small></span><span>{money(day.onsiteRevenue)}</span><b>{money(day.totalRevenue)}</b></summary>
           <div className="daily-revenue-detail">
             {day.websiteOrders.length>0&&<div><strong>官網已付款訂單</strong>{day.websiteOrders.map(order=><p key={order.orderId}><span><b>{order.orderId}</b>｜{order.name||"—"}｜{order.product||"—"}｜{order.size||"—"}<small>付款確認：{formatTaipei(order.paidAt)}；取貨：{order.pickupDate||"—"} {order.pickupTime||""}</small></span><b>{order.amount>0?money(order.amount):"價格未辨識"}</b></p>)}</div>}
-            {day.onsiteDay&&<div><strong>現場銷售</strong>{day.onsiteDay.fixedLines.map(line=><p key={`overview-fixed-${day.date}-${line.id}`}><span>{line.name}｜{line.quantity} 個 × {money(line.unitPrice)}</span><b>{money(line.subtotal)}</b></p>)}{day.onsiteDay.extraLines.map(line=><p key={`overview-extra-${day.date}-${line.id}`}><span>{line.name}｜{line.quantity} 個 × {money(line.unitPrice)} <small>（其他／大蛋糕）</small></span><b>{money(line.subtotal)}</b></p>)}</div>}
+            {day.onsiteDay&&<div><strong>現場銷售</strong>{day.onsiteDay.fixedLines.map(line=><p key={`overview-fixed-${day.date}-${line.id}`}><span>{line.name}｜{line.category}｜{line.quantity} 個 × {money(line.unitPrice)}</span><b>{money(line.subtotal)}</b></p>)}{day.onsiteDay.extraLines.map(line=><p key={`overview-extra-${day.date}-${line.id}`}><span>{line.name}｜{line.category}｜{line.quantity} 個 × {money(line.unitPrice)}</span><b>{money(line.subtotal)}</b></p>)}</div>}
           </div>
         </details>)}</div>
       </details>}
-      <details className="onsite-config"><summary>固定現場商品設定（名稱＋單價只要設定一次）</summary>
-        <div className="onsite-products">{onsiteProducts.map((p,i)=><div className="onsite-product-row" key={p.id}><input value={p.name} onChange={e=>{const a=[...onsiteProducts];a[i]={...p,name:e.target.value};setOnsiteProducts(a)}} placeholder="品項名稱"/><input type="number" min="0" value={p.price} onChange={e=>{const a=[...onsiteProducts];a[i]={...p,price:Number(e.target.value||0)};setOnsiteProducts(a)}} placeholder="單價"/><button type="button" className={p.active===false?"":"danger"} onClick={()=>{const a=[...onsiteProducts];a[i]={...p,active:p.active===false};setOnsiteProducts(a)}}>{p.active===false?"恢復販售":"停用品項"}</button></div>)}</div>
-        <div className="onsite-config-actions"><button type="button" onClick={()=>setOnsiteProducts([...onsiteProducts,{id:`onsite-${Date.now()}`,name:"",price:0,active:true}])}>＋ 新增現場品項</button><button type="button" className="primary" onClick={saveOnsiteProducts} disabled={salesWorking}>儲存品項設定</button></div>
-      </details>
-      <div className="daily-sales"><div className="daily-sales-head"><label>銷售日期<input type="date" value={onsiteDate} onChange={e=>changeOnsiteDate(e.target.value)}/></label><div><span>當日現場營業額</span><b>{money(onsiteTodayTotal)}</b><small>固定 {money(fixedTodayTotal)}＋其他 {money(extrasTodayTotal)}</small></div></div>
-        {onsiteProducts.filter(p=>p.active!==false).length===0?<p>如果有固定販售的小蛋糕，可先在上方建立品項與單價。</p>:<div className="daily-product-list" onPointerMove={moveProductSort} onPointerUp={e=>endProductSort(e)} onPointerCancel={e=>endProductSort(e,true)} onLostPointerCapture={e=>endProductSort(e,true)}>{onsiteProducts.filter(p=>p.active!==false).map(p=><label className="daily-product" key={p.id} data-sort-group="fixed" data-sort-id={p.id} style={sortingId===`fixed:${p.id}`?{outline:"2px solid #a58d79",background:"#f4e6d9"}:undefined}><span><b style={{touchAction:"none",userSelect:"none",WebkitUserSelect:"none",WebkitTouchCallout:"none",cursor:sortingId===`fixed:${p.id}`?"grabbing":"grab"}} onPointerDown={e=>startProductSort(e,p.id)} onContextMenu={e=>e.preventDefault()} onClick={e=>e.preventDefault()}>{p.name}</b><small>單價 {money(p.price)}</small></span><input type="number" min="0" step="1" inputMode="numeric" value={onsiteQuantities[p.id]||""} onChange={e=>setOnsiteQuantities({...onsiteQuantities,[p.id]:Math.max(0,Number(e.target.value||0))})} placeholder="0"/><em>{money(Number(onsiteQuantities[p.id]||0)*Number(p.price||0))}</em></label>)}</div>}
-        <div className="extra-sales"><div className="extra-sales-head"><div><b>其他／大蛋糕現場銷售</b><small>只有沒有經過官網訂單、直接在現場成交的品項才填這裡，避免重複計算。</small></div></div>
-          <div className="daily-product-list" onPointerMove={moveProductSort} onPointerUp={e=>endProductSort(e)} onPointerCancel={e=>endProductSort(e,true)} onLostPointerCapture={e=>endProductSort(e,true)}>{(revenueData?.extraProducts||[]).filter(p=>p.active!==false&&!onsiteExtras.some(x=>x.name===p.name&&x.price!==p.price)&&onsiteExtras.filter(x=>x.name===p.name).length<=1).map(p=>{const item=onsiteExtras.find(x=>x.name===p.name);return <div className="daily-product" key={p.name} data-sort-group="extra" data-sort-id={p.name} style={sortingId===`extra:${p.name}`?{outline:"2px solid #a58d79",background:"#f4e6d9"}:undefined}><span><b style={{touchAction:"none",userSelect:"none",WebkitUserSelect:"none",WebkitTouchCallout:"none",cursor:sortingId===`extra:${p.name}`?"grabbing":"grab"}} onPointerDown={e=>startProductSort(e,p.name,"extra")} onContextMenu={e=>e.preventDefault()}>{p.name}</b><small>單價 {money(p.price)}</small></span><input type="number" min="0" step="1" value={item?.quantity||""} placeholder="0" onChange={e=>{const quantity=Math.max(0,Math.floor(Number(e.target.value)||0));setOnsiteExtras(old=>[...old.filter(x=>x.name!==p.name),...(quantity?[{id:item?.id||`extra-${Date.now()}`,name:p.name,price:p.price,quantity}]:[])])}}/><em>{money((item?.quantity||0)*p.price)}</em><button className="sales-gear" type="button" title="調價／停用" aria-label={`${p.name} 調價／停用`} disabled={salesWorking} onClick={()=>configureExtra(p)}>⚙</button></div>})}</div>
-          {onsiteExtras.length===0?<p className="privacy">今天沒有臨時大蛋糕或其他現場銷售，可不用填。</p>:<div className="extra-list">{onsiteExtras.map((item,i)=>((revenueData?.extraProducts||[]).some(p=>p.active!==false&&p.name===item.name&&p.price===item.price&&onsiteExtras.filter(x=>x.name===item.name).length===1)?null:<div className="extra-row" key={item.id}><input id={`name-${item.id}`} aria-label="商品名稱" value={item.name||""} onChange={e=>{const a=[...onsiteExtras];a[i]={...item,name:e.target.value};setOnsiteExtras(a)}} placeholder="例如：水果蛋糕 6 吋"/><input type="number" min="0" value={item.price||""} onChange={e=>{const a=[...onsiteExtras];a[i]={...item,price:Math.max(0,Number(e.target.value||0))};setOnsiteExtras(a)}} placeholder="單價"/><input type="number" min="1" step="1" value={item.quantity||1} onChange={e=>{const a=[...onsiteExtras];a[i]={...item,quantity:Math.max(1,Number(e.target.value||1))};setOnsiteExtras(a)}} placeholder="數量"/><b>{money(Number(item.price||0)*Number(item.quantity||0))}</b><button type="button" className="danger sales-delete" title="刪除" aria-label="刪除商品" onClick={()=>setOnsiteExtras(onsiteExtras.filter((_,idx)=>idx!==i))}>×</button></div>))}</div>}
-          <button className="sales-add" type="button" onClick={()=>{const id=`extra-${Date.now()}`;newExtraId.current=`name-${id}`;setOnsiteExtras(old=>[...old,{id,name:"",price:0,quantity:1}]);}}>＋ 新增一筆</button>
-        </div>
-        <button type="button" className="primary" onClick={saveDailySales} disabled={salesWorking}>儲存這一天的銷售</button>
+      <div className="daily-sales">
+        <div className="unified-heading"><h3>現場商品銷售</h3><button type="button" disabled={salesWorking} onClick={()=>setEditingProduct({id:`onsite-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name:"",price:0,category:"小蛋糕",active:true})}>＋ 新增商品</button></div>
+        <div className="daily-sales-head"><label>銷售日期<input type="date" min={`${revenueMonth}-01`} max={`${revenueMonth}-${new Date(Number(revenueMonth.slice(0,4)),Number(revenueMonth.slice(5,7)),0).getDate()}`} value={onsiteDate} disabled={salesWorking} onChange={e=>changeOnsiteDate(e.target.value)}/></label><div><span>當日現場營業額</span><b>{money(onsiteTodayTotal)}</b></div></div>
+        <div className="sales-category-totals">{salesCategories.map(c=><div key={c}><span>{c}</span><b>{money(dailyTotals[c].revenue)}</b><small>{dailyTotals[c].quantity} 件</small></div>)}</div>
+        <div className="filters">{["全部商品",...salesCategories].map(c=><button key={c} type="button" className={salesFilter===c?"on":""} onClick={()=>setSalesFilter(c)}>{c}</button>)}</div>
+        <div className="unified-scroll"><div className="unified-sales-list" onPointerMove={moveProductSort} onPointerUp={e=>endProductSort(e)} onPointerCancel={e=>endProductSort(e,true)} onLostPointerCapture={e=>endProductSort(e,true)}>
+          <div className="unified-sales-row unified-label"><span/><span>商品名稱</span><span>分類</span><span>單價</span><span>數量</span><span>小計</span><span/></div>
+          {activeProducts.filter(p=>salesFilter==="全部商品"||salesFilter===p.category).map(p=>{const extra=matchingExtra(p),q=extra?.quantity??onsiteQuantities[p.id]??0,price=dailyPrice(p);return <div className={`unified-sales-row ${sortingId===p.id?"sorting":""}`} key={p.id} data-unified-sort={p.id}>
+            <button type="button" className="sales-drag" title="拖曳排序（可跨分類）" aria-label={`${p.name} 拖曳排序`} onPointerDown={e=>startProductSort(e,p.id)} onContextMenu={e=>e.preventDefault()} disabled={salesWorking}>⠿</button><b>{p.name}</b><span>{dailyCategory(p)}</span><span>{money(price)}</span><input type="number" min="0" step="1" inputMode="numeric" aria-label={`${p.name} 數量`} value={q||""} placeholder="0" disabled={salesWorking} onChange={e=>updateSalesQuantity(p,e.target.value)}/><b>{money(q*price)}</b><button className="sales-gear" type="button" title="商品設定" aria-label={`${p.name} 商品設定`} disabled={salesWorking} onClick={()=>setEditingProduct({...p})}>⚙</button>
+          </div>;})}
+          {!activeProducts.some(p=>salesFilter==="全部商品"||p.category===salesFilter)&&<p className="privacy">此分類目前沒有啟用的商品。</p>}
+        </div></div>
+        {editingProduct&&<form className="sales-editor" onSubmit={saveProductEditor}><h4>商品設定</h4><label>商品名稱<input required value={editingProduct.name} onChange={e=>setEditingProduct({...editingProduct,name:e.target.value})}/></label><label>分類<select value={editingProduct.category} onChange={e=>setEditingProduct({...editingProduct,category:e.target.value})}>{salesCategories.map(c=><option key={c}>{c}</option>)}</select></label><label>單價<input required type="number" min="0" step="1" value={editingProduct.price} onChange={e=>setEditingProduct({...editingProduct,price:e.target.value})}/></label><label>商品狀態<select value={editingProduct.active===false?"off":"on"} onChange={e=>setEditingProduct({...editingProduct,active:e.target.value==="on"})}><option value="on">啟用</option><option value="off">停用</option></select></label><p className="privacy">0 元商品仍會顯示。停用不會刪除歷史紀錄。</p><div className="onsite-config-actions"><button type="button" onClick={()=>setEditingProduct(null)} disabled={salesWorking}>取消</button><button className="primary" disabled={salesWorking}>儲存設定</button></div></form>}
+        <details className="onsite-config"><summary>停用商品管理（{onsiteProducts.filter(p=>p.active===false).length}）</summary>{onsiteProducts.filter(p=>p.active===false).map(p=><div className="unified-heading" key={p.id}><span>{p.name}｜{p.category}｜{money(p.price)}</span><button type="button" disabled={salesWorking} onClick={()=>setEditingProduct({...p,active:true})}>重新啟用／設定</button></div>)}</details>
+        {(historicalExtras.length>0||onsiteProducts.some(p=>p.active===false&&onsiteQuantities[p.id]))&&<details className="onsite-config" open><summary>本日既有銷售紀錄（舊單價／停用品項）</summary><p className="privacy">以下保留原始交易金額，不因商品設定變更而重新計價。</p><div className="unified-scroll"><div className="unified-sales-list">
+          {historicalExtras.map(x=><div className="unified-sales-row" key={x.id}><span/><b>{x.name}</b><span>{extraCategory(x)}</span><span>{money(x.price)}</span><input type="number" min="0" step="1" value={x.quantity||""} aria-label={`${x.name} 舊紀錄數量`} disabled={salesWorking} onChange={e=>{const q=Math.max(0,Math.floor(Number(e.target.value)||0));setOnsiteExtras(old=>old.map(y=>y.id===x.id?{...y,quantity:q}:y));}}/><b>{money(x.price*x.quantity)}</b><span/></div>)}
+          {onsiteProducts.filter(p=>p.active===false&&onsiteQuantities[p.id]).map(p=><div className="unified-sales-row" key={p.id}><span/><b>{p.name}</b><span>{dailyCategory(p)}</span><span>{money(dailyPrice(p))}</span><input type="number" min="0" step="1" value={onsiteQuantities[p.id]} aria-label={`${p.name} 停用紀錄數量`} disabled={salesWorking} onChange={e=>setOnsiteQuantities(old=>({...old,[p.id]:Math.max(0,Math.floor(Number(e.target.value)||0))}))}/><b>{money(dailyPrice(p)*onsiteQuantities[p.id])}</b><span/></div>)}
+        </div></div></details>}
+        <button type="button" className="primary" onClick={saveDailySales} disabled={salesWorking||revenueData?.month!==revenueMonth}>儲存這一天的銷售</button>
       </div>
-      {revenueData?.onsiteSummary?.byProduct?.length>0&&<details className="monthly-breakdown"><summary>{revenueMonth} 固定商品月累計</summary>{revenueData.onsiteSummary.byProduct.map(p=><p key={p.id}><span>{p.name}｜{p.quantity} 個</span><b>{money(p.revenue)}</b></p>)}</details>}
-      {revenueData?.onsiteSummary?.days?.length>0&&<details className="monthly-breakdown daily-history" open><summary>{revenueMonth} 每日銷售明細</summary>{revenueData.onsiteSummary.days.map(day=><details className="day-detail" key={day.date}><summary><span>{day.date}</span><b>{money(day.revenue)}</b></summary><div className="day-lines">{day.fixedLines.map(line=><p key={`fixed-${day.date}-${line.id}`}><span>{line.name}｜{line.quantity} 個 × {money(line.unitPrice)}</span><b>{money(line.subtotal)}</b></p>)}{day.extraLines.map(line=><p key={`extra-${day.date}-${line.id}`}><span>{line.name}｜{line.quantity} 個 × {money(line.unitPrice)} <small>（其他／大蛋糕）</small></span><b>{money(line.subtotal)}</b></p>)}</div></details>)}</details>}
+      {revenueData?.onsiteSummary?.byProduct?.length>0&&<details className="monthly-breakdown"><summary>{revenueMonth} 現場商品月累計</summary>{revenueData.onsiteSummary.byProduct.map(p=><p key={p.id}><span>{p.name}｜{p.quantity} 個</span><b>{money(p.revenue)}</b></p>)}</details>}
+      {revenueData?.onsiteSummary?.days?.length>0&&<details className="monthly-breakdown daily-history" open><summary>{revenueMonth} 每日銷售明細</summary>{revenueData.onsiteSummary.days.map(day=><details className="day-detail" key={day.date}><summary><span>{day.date}</span><b>{money(day.revenue)}</b></summary><div className="day-lines"><div className="sales-category-totals">{salesCategories.map(c=><div key={c}><span>{c}</span><b>{money(day.categories?.[c]?.revenue)}</b></div>)}</div>{day.fixedLines.map(line=><p key={`fixed-${day.date}-${line.id}`}><span>{line.name}｜{line.category}｜{line.quantity} 個 × {money(line.unitPrice)}</span><b>{money(line.subtotal)}</b></p>)}{day.extraLines.map(line=><p key={`extra-${day.date}-${line.id}`}><span>{line.name}｜{line.category}｜{line.quantity} 個 × {money(line.unitPrice)}</span><b>{money(line.subtotal)}</b></p>)}</div></details>)}</details>}
     </section>
 
     <p className="status">{msg}</p>
@@ -369,6 +371,7 @@ export default function Admin(){
       .print-manage{border-top:1px solid #eadbce;padding-top:10px;margin-bottom:14px}.print-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.print-stats button{border:0;border-radius:12px;display:grid;gap:5px;padding:14px 6px;cursor:pointer;font:inherit}.print-stats b{font-size:24px}.print-stats span{font-size:13px}.print-pending{background:#fbe6dd;color:#9b3e30}.print-done{background:#e2ecdd;color:#426341}.pickup-filter{border-top:1px solid #eadbce;padding-top:10px}.pickup-filter small{color:#806c5f}.pickup-filter .filters{margin:8px 0}.today-pickup-total{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;background:#f2e9e0;border:1px solid #eadbce;border-radius:12px;padding:12px 14px;margin:10px 0;color:#4b382d;font-weight:700}.today-pickup-total strong{font-size:26px;color:#6d4939}.today-pickup-total small{flex-basis:100%;font-weight:400;line-height:1.5}.actions .print-action,.print-modal .print-action{background:#6d4939;color:white}.order-head>div{flex-wrap:wrap}.print-state-link{border:0;background:transparent;padding:0;color:#3d7654;font:inherit;font-weight:700;cursor:pointer}.print-state-link:hover:not(:disabled){text-decoration:underline}.print-state-link:focus-visible{outline:2px solid #3d7654;outline-offset:3px}.print-state-link:disabled{opacity:.55;cursor:not-allowed}.print-overlay{position:fixed;inset:0;background:#0006;z-index:9999;display:grid;place-items:center;padding:18px}.print-modal{width:min(100%,400px);background:#fffaf5;border-radius:16px;padding:24px;box-shadow:0 10px 40px #0003}.print-modal button{width:100%;padding:12px;border:0;border-radius:10px;margin-top:10px;cursor:pointer;font:inherit}.print-modal button:disabled,.filters button:disabled,.print-stats button:disabled{opacity:.55;cursor:not-allowed}@media(max-width:420px){.print-stats{grid-template-columns:1fr}.print-stats button{grid-template-columns:auto 1fr;align-items:center;text-align:left;padding:10px 14px}}
       .admin{max-width:1000px;margin:auto;padding:42px 20px;font-family:Arial,sans-serif;color:#4b382d}section{background:#fffaf5;border:1px solid #eadbce;border-radius:18px;padding:20px;margin:22px 0}label{display:grid;gap:8px;margin:15px 0}input,textarea,select{padding:12px;border:1px solid #d9c5b4;border-radius:10px;background:white}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}.product-row{display:grid;grid-template-columns:1fr 1.3fr 1fr auto;gap:8px;margin:8px 0}.danger{background:#f6e2de;color:#8f3f34;border:0;border-radius:10px;padding:10px}.privacy{font-size:13px;color:#806c5f}.status{font-weight:700;position:sticky;bottom:12px;background:#fff;padding:12px;border-radius:10px;box-shadow:0 5px 20px #0002}.order-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 18px}.order-stats>div{display:grid;gap:4px;text-align:center;padding:14px 8px;border-radius:12px;background:#f5ece4}.order-stats b{font-size:24px}.order-stats span{font-size:13px;color:#806c5f}.toolbar{display:grid;grid-template-columns:auto 1fr;gap:10px}.toolbar button,.primary,.filters button,.actions button{padding:12px 18px;border:0;border-radius:10px;cursor:pointer}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.filters button{background:#eee3d8}.filters button.on{background:#6d4939;color:white}.orders{display:grid;gap:12px;margin-top:16px}.orders article{background:white;border:1px solid #eadbce;border-radius:14px;padding:15px}.order-head{display:flex;justify-content:space-between;gap:10px}.order-head>div{display:flex;gap:10px;align-items:center}.badge{font-size:12px;padding:5px 9px;border-radius:999px;background:#f2ece6}.times{display:grid;gap:5px;color:#806c5f;font-size:13px;margin:12px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions .paid{background:#dfeedd;color:#315b35}.actions .cancel{background:#f5dfdc;color:#8b3931}.actions button:disabled{opacity:.45;cursor:not-allowed}.orders p{margin:7px 0}.order-summary{font-size:15px}.order-detail{margin:12px 0;border-top:1px solid #eee0d4;padding-top:10px}.order-detail summary{cursor:pointer;font-weight:700;color:#6d4939}.detail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.detail-grid span{display:grid;gap:3px;padding:10px;border-radius:10px;background:#faf4ee;font-size:13px}.detail-grid b{font-size:12px;color:#806c5f}.calendar-help{font-size:13px;color:#806c5f;margin:-6px 0 12px}.calendar-save{padding:11px 16px;border:0;border-radius:10px;background:#6d4939;color:#fff;cursor:pointer}.closed-date-list{margin:16px 0 22px;padding:14px;border-radius:12px;background:#faf4ee}.closed-date-list>p{margin:10px 0 0;color:#806c5f}.closed-date-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #eadbce}.closed-date-item:last-child{border-bottom:0}.closed-date-item button{border:0;border-radius:9px;padding:7px 12px;background:#f5dfdc;color:#8b3931;cursor:pointer}.revenue-month-row{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.revenue-month-row label{margin:0}.revenue-month-row button,.onsite-config-actions button{padding:11px 15px;border:0;border-radius:10px;cursor:pointer}.revenue-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.revenue-cards4{grid-template-columns:repeat(4,1fr)}.revenue-cards>div{display:grid;gap:5px;padding:16px;border-radius:14px;background:#f5ece4}.revenue-cards .grand{background:#6d4939;color:white}.revenue-cards b{font-size:25px}.revenue-cards small{opacity:.75}.revenue-warning{padding:11px 13px;border-radius:10px;background:#fff3cf;color:#775b18;font-size:13px}.onsite-config{border-top:1px solid #eadbce;border-bottom:1px solid #eadbce;padding:13px 0;margin:15px 0}.onsite-config summary,.monthly-breakdown summary{cursor:pointer;font-weight:700}.onsite-products{display:grid;gap:8px;margin:12px 0}.onsite-product-row{display:grid;grid-template-columns:1.5fr .7fr auto;gap:8px}.onsite-config-actions{display:flex;gap:8px;flex-wrap:wrap}.daily-sales{margin-top:18px;padding:16px;border-radius:14px;background:#faf4ee}.daily-sales-head{display:flex;justify-content:space-between;align-items:end;gap:15px}.daily-sales-head label{margin:0}.daily-sales-head>div{display:grid;text-align:right;gap:3px}.daily-sales-head b{font-size:24px}.daily-product-list{display:grid;gap:8px;margin:16px 0}.daily-product{display:grid;grid-template-columns:1fr 100px 120px;align-items:center;gap:10px;margin:0;padding:11px;border-radius:10px;background:white}.daily-product span{display:grid;gap:3px}.daily-product small{color:#806c5f}.daily-product input{text-align:center}.daily-product em{text-align:right;font-style:normal;font-weight:700}.monthly-breakdown{margin-top:15px}.monthly-breakdown p{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eadbce}.monthly-breakdown p:last-child{border-bottom:0}.extra-sales{margin:18px 0;padding-top:16px;border-top:1px dashed #d9c5b4}.extra-sales-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.extra-sales-head>div{display:grid;gap:4px}.extra-sales-head small{color:#806c5f}.extra-sales-head button{padding:9px 12px;border:0;border-radius:9px;cursor:pointer}.extra-list{display:grid;gap:8px;margin:12px 0}.extra-row{display:grid;grid-template-columns:1.5fr .7fr .55fr 110px auto;gap:8px;align-items:center}.extra-row b{text-align:right}.day-detail{margin:10px 0;padding:10px 12px;border-radius:10px;background:#faf4ee}.day-detail>summary{display:flex;justify-content:space-between;gap:12px;cursor:pointer;font-weight:700}.day-lines{margin-top:8px;padding-left:10px}.day-lines small{color:#806c5f}.daily-revenue-overview{margin-top:18px}.daily-revenue-table{display:grid;gap:7px;margin-top:12px}.daily-revenue-header,.daily-revenue-row>summary{display:grid;grid-template-columns:.7fr 1fr 1fr 1fr;gap:10px;align-items:center}.daily-revenue-header{padding:0 12px 5px;color:#806c5f;font-size:12px}.daily-revenue-row{padding:0;border-radius:11px;background:#faf4ee}.daily-revenue-row>summary{cursor:pointer;padding:12px;font-weight:700}.daily-revenue-row>summary span{display:grid;gap:2px}.daily-revenue-row>summary small{font-weight:400;color:#806c5f}.daily-revenue-detail{display:grid;gap:14px;padding:0 12px 12px}.daily-revenue-detail>div{padding-top:10px;border-top:1px solid #eadbce}.daily-revenue-detail p{display:flex;justify-content:space-between;gap:14px;padding:8px 0;margin:0;border-bottom:1px solid #eadbce}.daily-revenue-detail p:last-child{border-bottom:0}.daily-revenue-detail p span{display:grid;gap:4px}.daily-revenue-detail p small{color:#806c5f;font-size:12px}@media(max-width:700px){.grid3,.toolbar,.product-row,.order-stats,.detail-grid,.revenue-cards,.revenue-cards4,.onsite-product-row,.extra-row{grid-template-columns:1fr}.order-head{display:grid}.actions button{width:100%}.daily-sales-head{display:grid;align-items:stretch}.daily-sales-head>div{text-align:left}.daily-product{grid-template-columns:1fr 80px}.daily-product em{grid-column:1/-1;text-align:left}.revenue-month-row>*{width:100%}.daily-revenue-header{display:none}.daily-revenue-row>summary{grid-template-columns:1fr 1fr}.daily-revenue-row>summary b{text-align:right}.daily-revenue-detail p{display:grid}}
       .daily-sales .daily-product-list,.daily-sales .extra-list{gap:4px;margin:8px 0}.daily-sales .daily-product,.daily-sales .extra-row{display:grid;grid-template-columns:minmax(0,1fr) 85px 90px 32px;gap:8px;align-items:center;min-height:46px;padding:4px 8px;margin:0;box-sizing:border-box;background:white;border-radius:8px}.daily-sales .daily-product span{display:grid;grid-template-columns:minmax(0,1fr) 90px;align-items:center;gap:8px}.daily-sales .daily-product small{text-align:right;white-space:nowrap}.daily-sales .daily-product input,.daily-sales .extra-row input{height:34px;min-width:0;width:100%;padding:4px 8px;box-sizing:border-box;font-size:14px}.daily-sales .daily-product em{grid-column:auto;text-align:right}.daily-sales .extra-row{grid-template-columns:minmax(0,1fr) 90px 85px 90px 32px}.daily-sales .sales-gear,.daily-sales .sales-delete{width:32px;height:32px;padding:0;border:0;border-radius:7px;cursor:pointer;font-size:19px;color:#806c5f;background:#f2ece6}.daily-sales .sales-add{width:100%;padding:8px;border:1px dashed #cbb29d;border-radius:8px;background:transparent;color:#89664e;cursor:pointer}.daily-sales .extra-sales{margin:12px 0;padding-top:12px}@media(max-width:700px){.daily-sales .daily-product{grid-template-columns:minmax(0,1fr) 52px 64px 28px;gap:4px}.daily-sales .daily-product span{grid-template-columns:minmax(0,1fr) 65px;gap:4px;font-size:12px}.daily-sales .daily-product small{font-size:11px}.daily-sales .extra-row{grid-template-columns:minmax(0,1fr) 65px 52px 64px 28px;gap:4px}.daily-sales .sales-gear,.daily-sales .sales-delete{width:28px}.daily-sales .extra-row input{padding:3px;font-size:12px}.daily-sales .daily-product em,.daily-sales .extra-row b{font-size:12px}}
+      .unified-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}.unified-heading h3{margin:0}.unified-heading button{padding:8px 12px;border:1px solid #d9c5b4;border-radius:8px;background:#fff;color:#6d4939;cursor:pointer}.sales-category-totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0}.sales-category-totals>div{display:grid;gap:4px;text-align:center;padding:10px 4px;background:#f0e5da;border-radius:8px}.sales-category-totals span,.sales-category-totals small{font-size:12px;color:#806c5f}.sales-category-totals b{font-size:15px}.unified-scroll{overflow-x:auto;margin:10px 0}.unified-sales-list{display:grid;gap:4px;min-width:535px}.unified-sales-row{display:grid;grid-template-columns:24px minmax(105px,1fr) 66px 75px 65px 80px 32px;gap:8px;align-items:center;background:white;padding:6px 8px;border-radius:8px;min-height:42px;font-size:14px}.unified-sales-row>span:nth-child(4),.unified-sales-row>b:nth-child(6){text-align:right;white-space:nowrap}.unified-sales-row input{min-width:0;width:100%;box-sizing:border-box;padding:5px;text-align:center}.unified-label{background:transparent;color:#806c5f;font-size:12px}.unified-sales-row.sorting{outline:2px solid #a58d79;background:#f4e6d9}.sales-drag{touch-action:none;user-select:none;cursor:grab;background:transparent;border:0;color:#a49384;font-size:20px;padding:0}.sales-editor{background:white;border:1px solid #eadbce;border-radius:12px;padding:14px;margin:12px 0}.sales-editor h4{margin:0}.sales-editor label{margin:8px 0}.sales-editor input,.sales-editor select{width:100%;box-sizing:border-box}@media(max-width:700px){.sales-category-totals{grid-template-columns:repeat(3,minmax(0,1fr))}.unified-sales-row{font-size:12px;gap:5px}.unified-sales-list{min-width:500px}}
     `}</style>
   </main>
 }
