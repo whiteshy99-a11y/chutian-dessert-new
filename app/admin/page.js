@@ -166,37 +166,44 @@ export default function Admin(){
   }
   const sortGesture=useRef(null);
   const [sortingId,setSortingId]=useState(null);
-  function startProductSort(e,id){
+  function startProductSort(e,id,group="fixed"){
     if(salesWorking||sortGesture.current||e.button!==0)return;
-    const el=e.currentTarget;
-    const g={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false,original:onsiteProducts,next:onsiteProducts};
+    e.preventDefault();
+    const el=e.currentTarget.closest(".daily-product-list");
+    const original=group==="fixed"?onsiteProducts:(revenueData?.extraProducts||[]);
+    const g={id:String(id),group,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false,original,next:original};
     sortGesture.current=g;
     el.setPointerCapture(e.pointerId);
-    g.timer=setTimeout(()=>{if(sortGesture.current===g){g.active=true;setSortingId(id);}},500);
+    g.timer=setTimeout(()=>{if(sortGesture.current===g){g.active=true;setSortingId(`${group}:${id}`);}},500);
+  }
+  function applySort(g,items){
+    if(g.group==="fixed")setOnsiteProducts(items);
+    else setRevenueData(old=>({...old,extraProducts:items}));
   }
   function moveProductSort(e){
     const g=sortGesture.current;if(!g||g.pointer!==e.pointerId)return;
-    if(!g.active){if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>8){clearTimeout(g.timer);sortGesture.current=null;}return;}
-    const rows=[...document.querySelectorAll('[data-fixed-sort-id]')];
+    if(!g.active){if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>12){clearTimeout(g.timer);sortGesture.current=null;}return;}
+    const rows=[...document.querySelectorAll(`[data-sort-group="${g.group}"]`)];
     const target=rows.find(row=>{const r=row.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<=r.bottom;});
     if(!target)return;
-    const id=target.dataset.fixedSortId;if(id===String(g.id))return;
-    const a=[...g.next],from=a.findIndex(p=>p.id===g.id),to=a.findIndex(p=>String(p.id)===id);
+    const id=target.dataset.sortId;if(id===g.id)return;
+    const key=p=>String(g.group==="fixed"?p.id:p.name);
+    const a=[...g.next],from=a.findIndex(p=>key(p)===g.id),to=a.findIndex(p=>key(p)===id);
     if(from<0||to<0)return;
-    const [item]=a.splice(from,1);a.splice(to,0,item);g.next=a;setOnsiteProducts(a);
+    const [item]=a.splice(from,1);a.splice(to,0,item);g.next=a;applySort(g,a);
   }
   async function endProductSort(e,cancel=false){
     const g=sortGesture.current;if(!g||g.pointer!==e.pointerId)return;
     clearTimeout(g.timer);sortGesture.current=null;setSortingId(null);
     if(!g.active)return;
-    if(cancel){setOnsiteProducts(g.original);return;}
+    if(cancel){applySort(g,g.original);return;}
     if(g.next===g.original)return;
     setSalesWorking(true);setMsg("儲存商品排序中…");
     try{
-      const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:"saveProducts",products:g.next,month:revenueMonth})});
+      const r=await fetch("/api/admin/onsite-sales",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:g.group==="fixed"?"saveProducts":"saveExtraProducts",products:g.next,month:revenueMonth})});
       const j=await r.json();if(!r.ok)throw new Error(j.error||"排序儲存失敗");
-      setRevenueData(j);setOnsiteProducts(j.products||g.next);setMsg("商品排序已儲存。");
-    }catch(err){setOnsiteProducts(g.original);setMsg(err.message||"排序儲存失敗，請重試。");}finally{setSalesWorking(false);}
+      setRevenueData(j);if(g.group==="fixed")setOnsiteProducts(j.products||g.next);setMsg("商品排序已儲存。");
+    }catch(err){applySort(g,g.original);setMsg(err.message||"排序儲存失敗，請重試。");}finally{setSalesWorking(false);}
   }
   async function saveOnsiteProducts(){
     setSalesWorking(true);setMsg("儲存現場品項中…");
@@ -343,9 +350,9 @@ export default function Admin(){
         <div className="onsite-config-actions"><button type="button" onClick={()=>setOnsiteProducts([...onsiteProducts,{id:`onsite-${Date.now()}`,name:"",price:0,active:true}])}>＋ 新增現場品項</button><button type="button" className="primary" onClick={saveOnsiteProducts} disabled={salesWorking}>儲存品項設定</button></div>
       </details>
       <div className="daily-sales"><div className="daily-sales-head"><label>銷售日期<input type="date" value={onsiteDate} onChange={e=>changeOnsiteDate(e.target.value)}/></label><div><span>當日現場營業額</span><b>{money(onsiteTodayTotal)}</b><small>固定 {money(fixedTodayTotal)}＋其他 {money(extrasTodayTotal)}</small></div></div>
-        {onsiteProducts.filter(p=>p.active!==false).length===0?<p>如果有固定販售的小蛋糕，可先在上方建立品項與單價。</p>:<div className="daily-product-list">{onsiteProducts.filter(p=>p.active!==false).map(p=><label className="daily-product" key={p.id} data-fixed-sort-id={p.id} style={sortingId===p.id?{outline:"2px solid #a58d79",background:"#f4e6d9"}:undefined}><span><b style={{touchAction:"none",userSelect:"none",WebkitUserSelect:"none",WebkitTouchCallout:"none",cursor:sortingId===p.id?"grabbing":"grab"}} onPointerDown={e=>startProductSort(e,p.id)} onPointerMove={moveProductSort} onPointerUp={e=>endProductSort(e)} onPointerCancel={e=>endProductSort(e,true)} onLostPointerCapture={e=>endProductSort(e,true)} onContextMenu={e=>e.preventDefault()} onClick={e=>e.preventDefault()}>{p.name}</b><small>單價 {money(p.price)}</small></span><input type="number" min="0" step="1" inputMode="numeric" value={onsiteQuantities[p.id]||""} onChange={e=>setOnsiteQuantities({...onsiteQuantities,[p.id]:Math.max(0,Number(e.target.value||0))})} placeholder="0"/><em>{money(Number(onsiteQuantities[p.id]||0)*Number(p.price||0))}</em></label>)}</div>}
+        {onsiteProducts.filter(p=>p.active!==false).length===0?<p>如果有固定販售的小蛋糕，可先在上方建立品項與單價。</p>:<div className="daily-product-list" onPointerMove={moveProductSort} onPointerUp={e=>endProductSort(e)} onPointerCancel={e=>endProductSort(e,true)} onLostPointerCapture={e=>endProductSort(e,true)}>{onsiteProducts.filter(p=>p.active!==false).map(p=><label className="daily-product" key={p.id} data-sort-group="fixed" data-sort-id={p.id} style={sortingId===`fixed:${p.id}`?{outline:"2px solid #a58d79",background:"#f4e6d9"}:undefined}><span><b style={{touchAction:"none",userSelect:"none",WebkitUserSelect:"none",WebkitTouchCallout:"none",cursor:sortingId===`fixed:${p.id}`?"grabbing":"grab"}} onPointerDown={e=>startProductSort(e,p.id)} onContextMenu={e=>e.preventDefault()} onClick={e=>e.preventDefault()}>{p.name}</b><small>單價 {money(p.price)}</small></span><input type="number" min="0" step="1" inputMode="numeric" value={onsiteQuantities[p.id]||""} onChange={e=>setOnsiteQuantities({...onsiteQuantities,[p.id]:Math.max(0,Number(e.target.value||0))})} placeholder="0"/><em>{money(Number(onsiteQuantities[p.id]||0)*Number(p.price||0))}</em></label>)}</div>}
         <div className="extra-sales"><div className="extra-sales-head"><div><b>其他／大蛋糕現場銷售</b><small>只有沒有經過官網訂單、直接在現場成交的品項才填這裡，避免重複計算。</small></div></div>
-          <div className="daily-product-list">{(revenueData?.extraProducts||[]).filter(p=>p.active!==false&&!onsiteExtras.some(x=>x.name===p.name&&x.price!==p.price)&&onsiteExtras.filter(x=>x.name===p.name).length<=1).map(p=>{const item=onsiteExtras.find(x=>x.name===p.name);return <div className="daily-product" key={p.name}><span><b>{p.name}</b><small>單價 {money(p.price)}</small></span><input type="number" min="0" step="1" value={item?.quantity||""} placeholder="0" onChange={e=>{const quantity=Math.max(0,Math.floor(Number(e.target.value)||0));setOnsiteExtras(old=>[...old.filter(x=>x.name!==p.name),...(quantity?[{id:item?.id||`extra-${Date.now()}`,name:p.name,price:p.price,quantity}]:[])])}}/><em>{money((item?.quantity||0)*p.price)}</em><button className="sales-gear" type="button" title="調價／停用" aria-label={`${p.name} 調價／停用`} disabled={salesWorking} onClick={()=>configureExtra(p)}>⚙</button></div>})}</div>
+          <div className="daily-product-list" onPointerMove={moveProductSort} onPointerUp={e=>endProductSort(e)} onPointerCancel={e=>endProductSort(e,true)} onLostPointerCapture={e=>endProductSort(e,true)}>{(revenueData?.extraProducts||[]).filter(p=>p.active!==false&&!onsiteExtras.some(x=>x.name===p.name&&x.price!==p.price)&&onsiteExtras.filter(x=>x.name===p.name).length<=1).map(p=>{const item=onsiteExtras.find(x=>x.name===p.name);return <div className="daily-product" key={p.name} data-sort-group="extra" data-sort-id={p.name} style={sortingId===`extra:${p.name}`?{outline:"2px solid #a58d79",background:"#f4e6d9"}:undefined}><span><b style={{touchAction:"none",userSelect:"none",WebkitUserSelect:"none",WebkitTouchCallout:"none",cursor:sortingId===`extra:${p.name}`?"grabbing":"grab"}} onPointerDown={e=>startProductSort(e,p.name,"extra")} onContextMenu={e=>e.preventDefault()}>{p.name}</b><small>單價 {money(p.price)}</small></span><input type="number" min="0" step="1" value={item?.quantity||""} placeholder="0" onChange={e=>{const quantity=Math.max(0,Math.floor(Number(e.target.value)||0));setOnsiteExtras(old=>[...old.filter(x=>x.name!==p.name),...(quantity?[{id:item?.id||`extra-${Date.now()}`,name:p.name,price:p.price,quantity}]:[])])}}/><em>{money((item?.quantity||0)*p.price)}</em><button className="sales-gear" type="button" title="調價／停用" aria-label={`${p.name} 調價／停用`} disabled={salesWorking} onClick={()=>configureExtra(p)}>⚙</button></div>})}</div>
           {onsiteExtras.length===0?<p className="privacy">今天沒有臨時大蛋糕或其他現場銷售，可不用填。</p>:<div className="extra-list">{onsiteExtras.map((item,i)=>((revenueData?.extraProducts||[]).some(p=>p.active!==false&&p.name===item.name&&p.price===item.price&&onsiteExtras.filter(x=>x.name===item.name).length===1)?null:<div className="extra-row" key={item.id}><input id={`name-${item.id}`} aria-label="商品名稱" value={item.name||""} onChange={e=>{const a=[...onsiteExtras];a[i]={...item,name:e.target.value};setOnsiteExtras(a)}} placeholder="例如：水果蛋糕 6 吋"/><input type="number" min="0" value={item.price||""} onChange={e=>{const a=[...onsiteExtras];a[i]={...item,price:Math.max(0,Number(e.target.value||0))};setOnsiteExtras(a)}} placeholder="單價"/><input type="number" min="1" step="1" value={item.quantity||1} onChange={e=>{const a=[...onsiteExtras];a[i]={...item,quantity:Math.max(1,Number(e.target.value||1))};setOnsiteExtras(a)}} placeholder="數量"/><b>{money(Number(item.price||0)*Number(item.quantity||0))}</b><button type="button" className="danger sales-delete" title="刪除" aria-label="刪除商品" onClick={()=>setOnsiteExtras(onsiteExtras.filter((_,idx)=>idx!==i))}>×</button></div>))}</div>}
           <button className="sales-add" type="button" onClick={()=>{const id=`extra-${Date.now()}`;newExtraId.current=`name-${id}`;setOnsiteExtras(old=>[...old,{id,name:"",price:0,quantity:1}]);}}>＋ 新增一筆</button>
         </div>
