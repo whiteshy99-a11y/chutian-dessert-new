@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { WEBSITE_PLATE_FORK_PRICE, WEBSITE_PLATE_FORK_MAX } from "../lib/website-addons";
 
 function taipeiCurrentMonth(){
   const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit"}).formatToParts(new Date());
@@ -13,6 +14,11 @@ function availableMonths(){
 }
 
 const PRODUCTS = [
+  {"id":"strawberry-christmas-tree","name":"草莓聖誕樹","image":"/products/strawberry-christmas-tree.jpeg","sizes":[{"label":"6 吋","price":1480}],"ingredients":["巧克力戚風蛋糕","香草外交官蛋奶醬","新鮮草莓","滑嫩布丁","香緹鮮奶油"]},
+  {"id":"strawberry-naked","name":"草莓裸蛋糕","image":"/products/strawberry-naked.jpeg","sizes":[{"label":"5 吋","price":980},{"label":"7 吋","price":1680}],"ingredients":["原味戚風蛋糕","香緹鮮奶油","新鮮草莓","滑嫩布丁","香草外交官蛋奶醬"]},
+  {id:"strawberry-chantilly",name:"草莓新鮮香緹",vegetarian:true,image:"/products/strawberry-chantilly.jpeg",sizes:[{label:"6 吋",price:880},{label:"8 吋",price:1330}],ingredients:["原味戚風蛋糕","新鮮草莓","手熬草莓果醬","滑嫩布丁"]},
+  {id:"strawberry-smile",name:"草莓難哄",vegetarian:true,image:"/products/strawberry-smile.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:880},{label:"8 吋",price:1280}],ingredients:["原味蛋糕","新鮮草莓","布丁","手熬草莓醬"]},
+  {id:"strawberry-waterfall",name:"草莓瀑布",vegetarian:true,image:"/products/strawberry-waterfall.png",sizes:[{label:"6 吋",price:1250},{label:"8 吋",price:1680}],ingredients:["原味戚風蛋糕","兩層新鮮草莓","手熬草莓醬","香草蛋奶醬"]},
   {id:"fruit-basque",name:"水果焦香巴斯克（水果依季節搭配）",vegetarian:true,image:"/products/fruit-basque.jpeg",sizes:[{label:"6 吋",price:780}],ingredients:["焦香巴斯克乳酪蛋糕","當季新鮮水果","香緹鮮奶油"]},
   {id:"fruit-season",name:"水果季（水果依季節搭配）",vegetarian:true,image:"/products/fruit-season.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1250}],ingredients:["原味戚風蛋糕","當季新鮮水果","滑嫩布丁","香草外交官"]},
   {id:"blueberry-forest",name:"藍莓森林",vegetarian:true,image:"/products/blueberry-forest.jpeg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180}],ingredients:["巧克力戚風蛋糕","手熬藍莓果醬","滑嫩布丁"]},
@@ -30,9 +36,6 @@ const PRODUCTS = [
   {id:"ganache-chocolate",name:"甘納許淋面巧克力",vegetarian:true,image:"/products/ganache-chocolate.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1280}],ingredients:["70% 生巧克力","布丁","巧克力戚風蛋糕"]},
   {id:"fruit-naked",name:"水果裸蛋糕（水果依季節搭配）",vegetarian:true,image:"/products/fruit-naked.jpeg",sizes:[{label:"5 吋",price:798},{label:"7 吋",price:1288}],ingredients:["原味戚風蛋糕","當季水果","香緹鮮奶油","香草外交官奶醬"]},
   {id:"green-grape-naked",name:"綠葡萄裸蛋糕",vegetarian:true,image:"/products/green-grape-naked.jpg",sizes:[{label:"5 吋",price:798},{label:"7 吋",price:1280}],ingredients:["無籽綠葡萄","原味戚風蛋糕","香草蛋奶醬","香緹鮮奶油"]},
-  {id:"strawberry-chantilly",name:"草莓新鮮香緹",vegetarian:true,image:"/products/strawberry-chantilly.jpeg",sizes:[{label:"6 吋",price:880},{label:"8 吋",price:1330}],ingredients:["原味戚風蛋糕","新鮮草莓","手熬草莓果醬","滑嫩布丁"]},
-  {id:"strawberry-smile",name:"草莓難哄",vegetarian:true,image:"/products/strawberry-smile.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:880},{label:"8 吋",price:1280}],ingredients:["原味蛋糕","新鮮草莓","布丁","手熬草莓醬"]},
-  {id:"strawberry-waterfall",name:"草莓瀑布",vegetarian:true,image:"/products/strawberry-waterfall.png",sizes:[{label:"6 吋",price:1250},{label:"8 吋",price:1680}],ingredients:["原味戚風蛋糕","兩層新鮮草莓","手熬草莓醬","香草蛋奶醬"]},
   {id:"baileys-tiramisu",name:"貝禮詩提拉米蘇",nonVegetarian:true,image:"/products/baileys-tiramisu.jpg",sizes:[{label:"8 吋",price:1200}],ingredients:["貝禮詩奶酒","手指餅乾","馬茲卡邦乳酪","可可脆脆"]},
   {id:"custom-figure",name:"客製公仔蛋糕",custom:true,image:"/products/custom-1.jpeg",gallery:["/products/custom-1.jpeg","/products/custom-2.jpeg","/products/custom-3.jpeg","/products/custom-4.jpeg","/products/custom-5.jpeg","/products/custom-6.jpeg","/products/custom-7.jpg","/products/custom-8.jpg"],sizes:[{label:"6 吋（含公仔／道具）",price:1250,suffix:"起"},{label:"8 吋（含公仔／道具）",price:1550,suffix:"起"},{label:"6 吋（公仔自備）",price:880},{label:"8 吋（公仔自備）",price:1280}],ingredients:["內餡與主題請透過官方 LINE 討論","客製道具需提前 14～30 個工作天預訂"]}
 ];
@@ -86,6 +89,7 @@ function ProductCard({p,onChoose}){
 
 export default function Home(){
   const [cakeBody,setCakeBody]=useState(""),[cakeSize,setCakeSize]=useState(""),[extraStrawberry,setExtraStrawberry]=useState(false),[monthKey,setMonthKey]=useState(()=>{const {year,month}=taipeiCurrentMonth();return `${year}-${String(month).padStart(2,"0")}`}),[settings,setSettings]=useState(defaultSettings),[selected,setSelected]=useState(""),[productId,setProductId]=useState(""),[open,setOpen]=useState(false),[sending,setSending]=useState(false),[message,setMessage]=useState(""),[orderId,setOrderId]=useState("");
+  const [plateForkQuantity,setPlateForkQuantity]=useState(0);
   const months=availableMonths();
   const activeMonth=months.find(m=>m.key===monthKey)||months[0];
   useEffect(()=>{if(!months.some(m=>m.key===monthKey))setMonthKey(months[0].key)},[monthKey]);
@@ -100,7 +104,7 @@ export default function Home(){
   useEffect(()=>{fetch("/api/settings").then(r=>r.json()).then(d=>setSettings({...defaultSettings,...d})).catch(()=>{});},[]);
   function chooseDate(key){setSelected(key);setOpen(true);setMessage("");setOrderId("")}
   function chooseProduct(id){setProductId(id);if(id==="baileys-tiramisu"&&selected<tiramisuEarliestDate())setSelected("");document.querySelector("#calendar")?.scrollIntoView({behavior:"smooth"})}
-  async function submit(e){e.preventDefault();if(productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate()){setMessage("貝禮詩提拉米蘇需提前5天預訂，請重新選擇取貨日期。");return;}const form=e.currentTarget;setSending(true);setMessage("");setOrderId("");const data=Object.fromEntries(new FormData(form).entries());try{const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,product:selectedProduct?.name||data.product,date:selected,paymentMethod:"bank",cakeBody:hasCakeBodyChoice?chosenCakeBody:"",extraStrawberry:strawberryExtraPrice>0&&extraStrawberry})});const result=await r.json().catch(()=>({}));if(!r.ok)throw new Error(result.error||(r.status>=500?"系統暫時無法建立訂單，請洽官方 LINE 協助。":"訂單資料未通過驗證，請確認填寫內容。"));setOrderId(result.orderId||"");form.reset();setProductId("");setCakeSize("");setCakeBody("");setExtraStrawberry(false)}catch(err){setMessage(err instanceof TypeError?"網路連線異常，請確認連線後重試；重送前請先向店家確認是否已收到訂單。":err instanceof Error?err.message:"訂單送出失敗，請洽官方 LINE 協助。") }finally{setSending(false)}}
+  async function submit(e){e.preventDefault();if(productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate()){setMessage("貝禮詩提拉米蘇需提前5天預訂，請重新選擇取貨日期。");return;}const form=e.currentTarget;setSending(true);setMessage("");setOrderId("");const data=Object.fromEntries(new FormData(form).entries());try{const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,product:selectedProduct?.name||data.product,date:selected,paymentMethod:"bank",cakeBody:hasCakeBodyChoice?chosenCakeBody:"",extraStrawberry:strawberryExtraPrice>0&&extraStrawberry,plateForkQuantity})});const result=await r.json().catch(()=>({}));if(!r.ok)throw new Error(result.error||(r.status>=500?"系統暫時無法建立訂單，請洽官方 LINE 協助。":"訂單資料未通過驗證，請確認填寫內容。"));setOrderId(result.orderId||"");form.reset();setProductId("");setCakeSize("");setCakeBody("");setExtraStrawberry(false);setPlateForkQuantity(0)}catch(err){setMessage(err instanceof TypeError?"網路連線異常，請確認連線後重試；重送前請先向店家確認是否已收到訂單。":err instanceof Error?err.message:"訂單送出失敗，請洽官方 LINE 協助。") }finally{setSending(false)}}
 
   return <>
     <header><a className="brand brand-text" href="#top"><span className="brand-title">✿ 初甜趣</span><span className="brand-subtitle">HANDMADE DESSERT · SINCE 2024</span></a><nav><a href="#calendar">可訂日期</a><a href="#products">商品</a><a href="#custom">客製蛋糕</a><a href="#about">品牌故事</a><a href="#contact">聯絡我們</a></nav></header>
@@ -131,7 +135,7 @@ export default function Home(){
       <div className="two"><label>尺寸<select name="size" required value={cakeSize} onChange={e=>{setCakeSize(e.target.value);setExtraStrawberry(false)}}><option value="">請選擇</option>{selectedProduct?.sizes.map(s=><option key={s.label} value={s.label}>{s.label}｜{money(s.price)}{s.suffix?` ${s.suffix}`:""}</option>)}</select></label><label>取貨時間<select name="pickupTime" required><option value="">請選擇</option>{PICKUP_TIMES.map(t=><option key={t} value={t}>{t}</option>)}</select></label></div>
       {hasCakeBodyChoice&&<label>蛋糕體口味<select name="cakeBody" value={chosenCakeBody} onChange={e=>setCakeBody(e.target.value)} required><option value="">請選擇蛋糕體</option>{cakeBodyOptions.map(flavor=><option key={flavor} value={flavor}>{flavor}</option>)}</select></label>}
       {["2d-cake"].includes(selectedProduct?.id)&&strawberryExtraPrice>0&&<label className="agree"><input type="checkbox" checked={extraStrawberry} onChange={e=>setExtraStrawberry(e.target.checked)}/>內餡加購｜新鮮草莓 +{money(strawberryExtraPrice)}（增加蛋糕內餡的草莓，非表面裝飾）</label>}
-      {selectedBasePrice>0&&<div className="payment-summary"><span>蛋糕及加購總金額</span><strong>{money(selectedBasePrice+(extraStrawberry?strawberryExtraPrice:0))}</strong></div>}
+      {selectedBasePrice>0&&<><label>叉盤加購（每份 {money(WEBSITE_PLATE_FORK_PRICE)}）<input name="plateForkQuantity" type="number" min="0" max={WEBSITE_PLATE_FORK_MAX} step="1" inputMode="numeric" value={plateForkQuantity} onChange={e=>setPlateForkQuantity(Math.min(WEBSITE_PLATE_FORK_MAX,Math.max(0,Math.floor(Number(e.target.value)||0))))}/></label><div className="payment-summary"><span>蛋糕及加購總金額</span><strong>{money(selectedBasePrice+(extraStrawberry?strawberryExtraPrice:0)+plateForkQuantity*WEBSITE_PLATE_FORK_PRICE)}</strong></div></>}
       <input type="hidden" name="productName" value={selectedProduct?.name||""}/>
       <div className="two"><label>用途<select name="occasion"><option>生日</option><option>彌月</option><option>節慶</option><option>公司活動</option><option>其他</option></select></label></div>
       <div className="two"><label>姓名<input name="name" required/></label><label>電話<input name="phone" inputMode="tel" required/></label></div><label>LINE 顯示名稱<input name="lineName" placeholder="方便店家核對聯絡"/></label>
