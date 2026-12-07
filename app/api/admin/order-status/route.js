@@ -16,8 +16,9 @@ export async function POST(req){
   try{
     const order=await updateOrderStatus(orderId,status);
     let notification={sent:false,reason:"此狀態不需通知"};
-    if(status==="已付款") notification=await pushLine(order.lineUserId,paymentConfirmedLineMessage(order));
-    if(status==="已取消") notification=await pushLine(order.lineUserId,`您好，很抱歉通知您，您的訂單已取消。\n訂單編號：${order.orderId}\n如有任何疑問，歡迎透過 LINE 與我們聯繫。`);
+    if(order.source==="onsite"&&!order.lineUserId) notification={sent:false,reason:"現場開單，免 LINE 通知"};
+    else if(status==="已付款") notification=await pushLine(order.lineUserId,paymentConfirmedLineMessage(order));
+    else if(status==="已取消") notification=await pushLine(order.lineUserId,`您好，很抱歉通知您，您的訂單已取消。\n訂單編號：${order.orderId}\n如有任何疑問，歡迎透過 LINE 與我們聯繫。`);
     return NextResponse.json({order,notification});
   }catch(e){return NextResponse.json({error:e.message||"更新失敗。"},{status:500});}
 }
