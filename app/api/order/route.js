@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { nextOrderId, saveOrder, redis } from "../../../lib/orders";
 import productPrices from "../../../lib/product-prices.json";
 import { orderLineDetails } from "../../../lib/order-line-message";
+import { websitePlateFork } from "../../../lib/website-addons";
 
 function clean(value) {
   return String(value || "").replace(/\s+/g, "").trim();
@@ -133,6 +134,8 @@ export async function POST(req) {
       return NextResponse.json({ error: "新鮮草莓內餡加購僅適用二次元蛋糕的指定尺寸。" }, { status: 400 });
     }
 
+    let plateFork;
+    try { plateFork = websitePlateFork(data.plateForkQuantity); } catch (error) { return NextResponse.json({error:error.message},{status:400}); }
     const orderId = await nextOrderId();
     const paymentLabel = "銀行轉帳匯款";
     const order = {
@@ -142,7 +145,8 @@ export async function POST(req) {
       product: String(data.product).trim(),
       size: String(data.size).trim(),
       cakeBody,
-      totalAmount: productPrices[productName][productSize] + extraPrice,
+      ...plateFork,
+      totalAmount: productPrices[productName][productSize] + extraPrice + plateFork.addonsAmount,
       extraStrawberry,
       extraStrawberryPrice: extraPrice,
       occasion: String(data.occasion || "").trim(),
