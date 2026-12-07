@@ -3,11 +3,12 @@ import { useMemo, useRef, useState } from "react";
 import OnsiteOrderForm from "./onsite-order-form";
 import { openOrderPrint } from "../../lib/order-print";
 import { getOrderAmounts } from "../../lib/order-line-message";
+import { orderDeposit, paymentDisplayStatus } from "../../lib/order-revenue";
 import { printState, pickupMatches, comparePickup, matchesPrint } from "../../lib/order-print-state";
 
 const salesCategories=["小蛋糕","大蛋糕","飲品","加購","其他"];
-const statusOptions=["全部","待付款","已付款","已取消"];
-const statusIcon={"待付款":"🟡","已付款":"🟢","已取消":"🔴"};
+const statusOptions=["全部","待付款","已付訂金","已付款","已取消"];
+const statusIcon={"待付款":"🟡","已付訂金":"🟠","已付款":"🟢","已取消":"🔴"};
 function formatTaipei(value){if(!value)return "—";try{return new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(value))}catch{return value}}
 function taipeiDate(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
 function taipeiMonth(){return taipeiDate().slice(0,7)}
@@ -116,6 +117,10 @@ export default function Admin(){
   async function save(){setMsg("儲存中…");const r=await fetch("/api/admin/settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,settings:data})});const j=await r.json();setMsg(r.ok?"已儲存並同步到網站。":j.error||"儲存失敗");}
   async function loadOrders(){setMsg("讀取訂單中…");const r=await fetch("/api/admin/orders",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password})});const j=await r.json();if(r.ok){setOrders(j.orders||[]);clearPins();setMsg(`已讀取 ${j.orders?.length||0} 筆訂單。`)}else setMsg(j.error||"讀取失敗");}
   async function changeStatus(orderId,status){
+    const currentOrder=orders.find(o=>o.orderId===orderId),deposit=orderDeposit(currentOrder);
+    if(deposit&&status==="已付款"&&currentOrder.status!=="已付款"&&!window.confirm(`確認已收到尾款 ${money(currentOrder.totalAmount-deposit)}？`))return;
+    if(deposit&&status==="已取消"&&!window.confirm("此訂單已收訂金。取消後會依原規則移出營收，請先核對退款或沒收訂金；系統不會自動退款。確定取消？"))return;
+    if(deposit&&status==="待付款"&&!window.confirm("恢復後仍保留已收訂金，尾款將改為未收。確定？"))return;
     setWorking(orderId);setMsg("更新訂單中…");
     try {
       const r=await fetch("/api/admin/order-status",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,orderId,status})});
@@ -271,7 +276,7 @@ export default function Admin(){
   const todayPickupCount=pickupCounts["今日"];
   const monthlyPickup=useMemo(()=>monthlyPickupStats(orders),[orders]);
   const printCounts={pending:activeOrders.filter(o=>matchesPrint(o,"尚未列印")).length,printed:activeOrders.filter(o=>printState(o)==="已列印").length};
-  const matchesOrder=o=>(filter==="全部"?(paperFilter==="全部"||o.status!=="已取消"):o.status===filter)&&matchesPrint(o,paperFilter)&&pickupMatches(o,pickupFilter,pickupDate,today)&&[o.orderId,o.name,o.phone,o.date,o.product,o.lineName].join(" ").toLowerCase().includes(query.toLowerCase());
+  const matchesOrder=o=>(filter==="全部"?(paperFilter==="全部"||o.status!=="已取消"):filter==="待付款"?o.status==="待付款":paymentDisplayStatus(o)===filter)&&matchesPrint(o,paperFilter)&&pickupMatches(o,pickupFilter,pickupDate,today)&&[o.orderId,o.name,o.phone,o.date,o.product,o.lineName].join(" ").toLowerCase().includes(query.toLowerCase());
   const filtered=orders.filter(o=>pinned.includes(o.orderId)||matchesOrder(o)).sort((a,b)=>comparePickup(a,b,today));
   const stats=useMemo(()=>{
     const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -313,14 +318,15 @@ export default function Admin(){
       <div className="pickup-filter"><b>取貨日期</b><div className="filters">{["全部","今日","明日","未來7天","自選日期"].map(s=><button key={s} disabled={!!working||printing} className={pickupFilter===s?"on":""} onClick={()=>{clearPins();setPickupFilter(s)}}>{`${s==="今日"?"今日取貨":s==="明日"?"明日取貨":s}（${s==="自選日期"&&!pickupDate?"—":`${pickupCounts[s]} 顆`}）`}</button>)}{pickupFilter==="自選日期"&&<input aria-label="自選取貨日期" type="date" value={pickupDate} disabled={!!working||printing} onChange={e=>{clearPins();setPickupDate(e.target.value)}}/>}</div><small>今日及未來取貨優先，依時間由近到遠；過往訂單置後。</small>{pickupFilter==="今日"&&<div className="today-pickup-total" role="status"><span>今日應交貨總數</span><strong>{todayPickupCount} 顆</strong><small>含待付款及已付款訂單，不含已取消；不受付款、列印及搜尋篩選影響。</small></div>}</div>
       {pinned.some(id=>orders.some(o=>o.orderId===id&&!matchesOrder(o)))&&<p className="privacy">已暫時保留剛處理的訂單，切換篩選或重新讀取後回到正常清單。</p>}
       {filtered.length===0?<p>尚未讀取訂單，或目前沒有符合條件的訂單。</p>:<div className="orders">{filtered.map(o=><article key={o.orderId} style={printState(o)==="已列印"?{borderLeft:"4px solid #5e9469"}:{borderLeft:"4px solid #bf5547"}}>
-        <div className="order-head"><div><b>{o.orderId}</b>{o.source==="onsite"&&<span style={{color:"#806c5f",fontWeight:700}}>現場開單</span>}<span className={`badge ${o.status}`}>{statusIcon[o.status]} {o.status}</span>{printState(o)==="已列印"?<button type="button" className="print-state-link" title="點選可恢復尚未列印" aria-label="已列印，點選可恢復尚未列印" disabled={!!working||printing} onClick={()=>resetPrint(o)}>✓ 已列印</button>:<span style={{fontWeight:700,color:"#aa4939"}}>● 尚未列印</span>}</div><span>{o.date} {o.pickupTime}</span></div>
+        <div className="order-head"><div><b>{o.orderId}</b>{o.source==="onsite"&&<span style={{color:"#806c5f",fontWeight:700}}>現場開單</span>}<span className={`badge ${o.status}`}>{statusIcon[paymentDisplayStatus(o)]} {paymentDisplayStatus(o)}</span>{printState(o)==="已列印"?<button type="button" className="print-state-link" title="點選可恢復尚未列印" aria-label="已列印，點選可恢復尚未列印" disabled={!!working||printing} onClick={()=>resetPrint(o)}>✓ 已列印</button>:<span style={{fontWeight:700,color:"#aa4939"}}>● 尚未列印</span>}</div><span>{o.date} {o.pickupTime}</span></div>
         <p className="order-summary"><strong>{o.name}</strong>｜{o.product}｜{o.size}</p>
+        {orderDeposit(o)>0&&<div style={{display:"flex",flexWrap:"wrap",gap:"8px 18px",padding:"8px 0",fontWeight:700}}><span>總額：{money(o.totalAmount)}</span><span>已收訂金：{money(orderDeposit(o))}</span><span style={{color:"#a64134"}}>{o.status==="已取消"?"已取消，請核對退款":`未收尾款：${money(o.status==="已付款"?0:o.totalAmount-orderDeposit(o))}`}</span></div>}
         <details className="order-detail"><summary>查看完整訂單內容</summary>
           <div className="detail-grid"><span><b>姓名</b>{o.name||"—"}</span><span><b>電話</b>{o.phone||"—"}</span><span><b>LINE 名稱</b>{o.lineName||"—"}</span><span><b>取貨日期</b>{o.date||"—"}</span><span><b>取貨時間</b>{o.pickupTime||"—"}</span><span><b>用途</b>{o.occasion||"—"}</span><span><b>商品</b>{o.product||"—"}</span><span><b>尺寸</b>{o.size||"—"}</span><span><b>蛋糕體</b>{o.cakeBody||"—"}</span><span><b>草莓內餡加購</b>{o.extraStrawberry?`新鮮草莓 +$${o.extraStrawberryPrice||0}`:"無"}</span><span><b>付款方式</b>{o.paymentLabel||"銀行轉帳匯款"}</span></div>
           {o.source==="onsite"&&<p><b>內餡：</b>{o.filling||"依商品原配方"}</p>}{(o.source==="onsite"||o.plateForkQuantity>0)&&<><p><b>加購：</b>{o.otherAddons||"無"}</p><p><b>訂單總額：</b>{money(o.totalAmount)}</p></>}<p><b>備註：</b>{o.note||"無"}</p><p><b>LINE 綁定：</b>{o.lineUserId?"已綁定，可自動通知客人":o.source==="onsite"?"現場開單，無須綁定":"尚未綁定；客人需先在官方 LINE 傳送訂單編號"}</p>
         </details>
-        <div className="times"><span>建立時間：{formatTaipei(o.createdAt)}</span><span>付款確認時間：{formatTaipei(o.paymentConfirmedAt)}</span>{o.printRecord?.printedAt&&<span>紙本確認時間：{formatTaipei(o.printRecord.printedAt)}</span>}</div>
-        <div className="actions"><button className="print-action" type="button" disabled={!!working||printing} onClick={()=>startPrint(o)}>🖨 {printState(o)==="已列印"?"重新列印":"列印訂單"}</button><button className="paid" disabled={!!working||printing||o.status==="已付款"} onClick={()=>changeStatus(o.orderId,"已付款")}>確認收到款項</button><button className="cancel" disabled={!!working||printing||o.status==="已取消"} onClick={()=>changeStatus(o.orderId,"已取消")}>取消訂單</button>{o.status!=="待付款"&&<button disabled={!!working||printing} onClick={()=>changeStatus(o.orderId,"待付款")}>恢復待付款</button>}{o.status==="已取消"&&<button className="cancel" disabled={!!working||printing} onClick={()=>deleteOrder(o.orderId)}>永久刪除此訂單</button>}</div>
+        <div className="times"><span>建立時間：{formatTaipei(o.createdAt)}</span><span>付款確認時間：{formatTaipei(o.paymentConfirmedAt)}</span>{orderDeposit(o)>0&&<span>訂金收款：{formatTaipei(o.depositReceivedAt)}</span>}{o.printRecord?.printedAt&&<span>紙本確認時間：{formatTaipei(o.printRecord.printedAt)}</span>}</div>
+        <div className="actions"><button className="print-action" type="button" disabled={!!working||printing} onClick={()=>startPrint(o)}>🖨 {printState(o)==="已列印"?"重新列印":"列印訂單"}</button><button className="paid" disabled={!!working||printing||o.status==="已付款"||o.status==="已取消"} onClick={()=>changeStatus(o.orderId,"已付款")}>{orderDeposit(o)>0?"確認收到尾款":"確認收到款項"}</button><button className="cancel" disabled={!!working||printing||o.status==="已取消"} onClick={()=>changeStatus(o.orderId,"已取消")}>取消訂單</button>{o.status!=="待付款"&&<button disabled={!!working||printing} onClick={()=>changeStatus(o.orderId,"待付款")}>{orderDeposit(o)>0?"恢復已付訂金":"恢復待付款"}</button>}{o.status==="已取消"&&<button className="cancel" disabled={!!working||printing} onClick={()=>deleteOrder(o.orderId)}>永久刪除此訂單</button>}</div>
       </article>)}</div>}
       {printing&&!printConfirm&&<p className="privacy">請完成或關閉列印視窗，返回後台確認紙本。 <button onClick={()=>{printSession.current++;setPrinting(false);setMsg("尚未確認列印，請勿重複操作同一張紙本。")}}>解除等待</button></p>}
       {printConfirm&&<div className="print-overlay" role="presentation"><div className="print-modal" role="dialog" aria-modal="true" aria-label="確認紙本列印"><h3>訂單是否已成功印出？</h3><p>{printConfirm.orderId}</p><p>請確認紙本完整印出；付款狀態若有變更，可直接手寫標記。</p>{printConfirm.error&&<p role="alert" style={{color:"#aa4939"}}>{printConfirm.error}</p>}<button type="button" className="print-action" disabled={!!working} onClick={()=>savePrint(printConfirm.orderId,true,printConfirm.status)}>✓ 已成功列印</button><button type="button" disabled={!!working} onClick={dismissPrint}>尚未印出／取消列印</button></div></div>}
@@ -345,14 +351,14 @@ export default function Admin(){
     <section><h2>現場銷售與每月營收</h2>
       <p className="privacy">此區僅供後台登記未建立訂單的現場成交商品，官網訂單及現場開單請勿重複登記。</p>
       <div className="revenue-month-row"><label>查看月份<input type="month" value={revenueMonth} onChange={e=>changeRevenueMonth(e.target.value)}/></label><button type="button" onClick={()=>loadSales(password,revenueMonth)} disabled={salesWorking}>重新整理營收</button></div>
-      <div className="revenue-cards"><div><span>訂單已付款（官網＋現場開單）</span><b>{money(revenueData?.websiteSummary?.revenue)}</b><small>{revenueData?.websiteSummary?.count||0} 筆訂單</small></div><div><span>現場銷售</span><b>{money(revenueData?.onsiteSummary?.revenue)}</b><small>{revenueData?.onsiteSummary?.quantity||0} 件</small></div><div className="grand"><span>本月總營業額</span><b>{money(revenueData?.totalRevenue)}</b><small>已付款訂單＋現場銷售</small></div></div>
+      <div className="revenue-cards"><div><span>訂單實收款（官網＋現場開單）</span><b>{money(revenueData?.websiteSummary?.revenue)}</b><small>{revenueData?.websiteSummary?.count||0} 筆訂單</small></div><div><span>現場銷售</span><b>{money(revenueData?.onsiteSummary?.revenue)}</b><small>{revenueData?.onsiteSummary?.quantity||0} 件</small></div><div className="grand"><span>本月總營業額</span><b>{money(revenueData?.totalRevenue)}</b><small>訂單實收款＋現場銷售</small></div></div>
       <h3>{revenueMonth} 現場分類營收</h3><div className="sales-category-totals">{salesCategories.map(c=><div key={c}><span>{c}</span><b>{money(revenueData?.onsiteSummary?.categories?.[c]?.revenue)}</b><small>{revenueData?.onsiteSummary?.categories?.[c]?.quantity||0} 件</small></div>)}</div>
       {revenueData?.websiteSummary?.unpriced?.length>0&&<p className="revenue-warning">有 {revenueData.websiteSummary.unpriced.length} 筆已付款訂單無法自動辨識價格，未計入訂單營收：{revenueData.websiteSummary.unpriced.map(id=><button key={id} type="button" disabled={salesWorking} onClick={()=>supplementAmount(id)}>{id} 補登金額</button>)}</p>}
       {dailyRevenueRows.length>0&&<details className="monthly-breakdown daily-revenue-overview" open><summary>{revenueMonth} 每日總營收（官網＋現場）</summary>
-        <div className="daily-revenue-table"><div className="daily-revenue-header"><span>日期</span><span>訂單已付款（官網＋現場開單）</span><span>現場銷售</span><span>當日總營收</span></div>
+        <div className="daily-revenue-table"><div className="daily-revenue-header"><span>日期</span><span>訂單實收款（官網＋現場開單）</span><span>現場銷售</span><span>當日總營收</span></div>
         {dailyRevenueRows.map(day=><details className="daily-revenue-row" key={`revenue-${day.date}`}><summary><span>{day.date.slice(5).replace("-","/")}</span><span>{money(day.websiteRevenue)}<small>{day.websiteCount?`${day.websiteCount} 筆`:""}</small></span><span>{money(day.onsiteRevenue)}</span><b>{money(day.totalRevenue)}</b></summary>
           <div className="daily-revenue-detail">
-            {day.websiteOrders.length>0&&<div><strong>訂單已付款（官網＋現場開單）訂單</strong>{day.websiteOrders.map(order=><p key={order.orderId}><span><b>{order.orderId}</b>｜{order.source==="onsite"?"現場開單":"官網"}｜{order.name||"—"}｜{order.product||"—"}｜{order.size||"—"}<small>付款確認：{formatTaipei(order.paidAt)}；取貨：{order.pickupDate||"—"} {order.pickupTime||""}</small></span><b>{order.amount>0?money(order.amount):"價格未辨識"}</b></p>)}</div>}
+            {day.websiteOrders.length>0&&<div><strong>訂單收款明細（含訂金及尾款）</strong>{day.websiteOrders.map(order=><p key={`${order.orderId}-${order.paymentPart||"full"}`}><span><b>{order.orderId}</b>｜{order.source==="onsite"?"現場開單":"官網"}｜{order.name||"—"}｜{order.product||"—"}｜{order.size||"—"}<small>{order.paymentPart||"付款"}確認：{formatTaipei(order.paidAt)}；取貨：{order.pickupDate||"—"} {order.pickupTime||""}</small></span><b>{order.amount>0?money(order.amount):"價格未辨識"}</b></p>)}</div>}
             {day.onsiteDay&&<div><strong>現場銷售</strong>{day.onsiteDay.fixedLines.map(line=><p key={`overview-fixed-${day.date}-${line.id}`}><span>{line.name}｜{line.category}｜{line.quantity} 個 × {money(line.unitPrice)}</span><b>{money(line.subtotal)}</b></p>)}{day.onsiteDay.extraLines.map(line=><p key={`overview-extra-${day.date}-${line.id}`}><span>{line.name}｜{line.category}｜{line.quantity} 個 × {money(line.unitPrice)}</span><b>{money(line.subtotal)}</b></p>)}</div>}
           </div>
         </details>)}</div>

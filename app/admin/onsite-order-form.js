@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { staffProducts, staffSizes, staffCakeBodies, staffNeedsBody, staffDefaultBody, staffIngredients, staffPickupTimes, staffStrawberryPrice, staffAddons, staffQuote, staffDate, staffWarnings } from "../../lib/onsite-order";
 
-function initialDraft(){const product=staffProducts[0];return {name:"",phone:"",product,size:staffSizes(product)[0],cakeBody:staffDefaultBody(product),date:staffDate().today,pickupTime:"17:00",paymentMethod:"cash",status:"待付款",extraStrawberry:false,addonQuantities:{},note:"",occasion:"",override:false};}
+function initialDraft(){const product=staffProducts[0];return {name:"",phone:"",product,size:staffSizes(product)[0],cakeBody:staffDefaultBody(product),date:staffDate().today,pickupTime:"17:00",paymentMethod:"cash",status:"待付款",depositAmount:"",extraStrawberry:false,addonQuantities:{},note:"",occasion:"",override:false};}
 const money=n=>`NT$${Number(n||0).toLocaleString("zh-TW")}`;
 
 export default function OnsiteOrderForm({password,products,settings,disabled,onCreated}){
@@ -13,11 +13,14 @@ export default function OnsiteOrderForm({password,products,settings,disabled,onC
   const addons=staffAddons(products);
   let quote;try{quote=staffQuote(draft,products);}catch{}
   const warnings=staffWarnings(draft,settings);
+  const deposit=Number(draft.depositAmount);
+  const validDeposit=draft.status!=="已付訂金"||!!quote&&/^\d+$/.test(String(draft.depositAmount))&&Number.isSafeInteger(deposit)&&deposit>0&&deposit<quote.totalAmount;
   async function submit(event,print){
     event?.preventDefault();
     if(lock.current||disabled)return;
     if(!request.current){
       if(!quote){setError("請核對商品與加購數量。");return;}
+      if(!validDeposit){setError("訂金須大於 0 且小於訂單總額；全額收款請選已付款。");return;}
       if(!draft.name.trim()||!/^09\d{8}$/.test(draft.phone.replace(/[\s-]/g,""))||!draft.date||(staffNeedsBody(draft.product)&&!draft.cakeBody)){setError("請完整填寫姓名、手機、取貨日期及蛋糕體。");return;}
       if(warnings.length&&!draft.override){setError("請先確認急單或滿單仍可接單。");return;}
       request.current={requestId:crypto.randomUUID(),draft:{...draft,expectedTotal:quote.totalAmount}};
@@ -54,7 +57,8 @@ export default function OnsiteOrderForm({password,products,settings,disabled,onC
           <label>取貨日期<input required type="date" min={staffDate().today} value={draft.date} onChange={e=>update("date",e.target.value)}/></label>
           <label>取貨時間<select value={draft.pickupTime} onChange={e=>update("pickupTime",e.target.value)}>{staffPickupTimes.map(t=><option key={t}>{t}</option>)}</select></label>
           <label>付款方式<select value={draft.paymentMethod} onChange={e=>update("paymentMethod",e.target.value)}><option value="cash">門市現金付款</option><option value="bank">銀行轉帳匯款</option></select></label>
-          <label>付款狀態<select value={draft.status} onChange={e=>update("status",e.target.value)}><option>待付款</option><option>已付款</option></select></label>
+          <label>付款狀態<select value={draft.status} onChange={e=>update("status",e.target.value)}><option>待付款</option><option>已付訂金</option><option>已付款</option></select></label>
+          {draft.status==="已付訂金"&&<label>已收訂金（元）<input type="number" inputMode="numeric" min="1" max={quote?Math.max(0,quote.totalAmount-1):undefined} step="1" required value={draft.depositAmount} onChange={e=>update("depositAmount",e.target.value)} placeholder="輸入實際收到的金額"/></label>}
         </div>
         <p className="staff-help">內餡／材料：{staffIngredients(draft.product,draft.cakeBody).join("、")||"依商品原配方"}</p>
         {warnings.length>0&&<label className="staff-check"><input type="checkbox" checked={draft.override} onChange={e=>update("override",e.target.checked)}/> {warnings.join("、")}；已確認店家可接單</label>}
@@ -63,6 +67,7 @@ export default function OnsiteOrderForm({password,products,settings,disabled,onC
         <label>備註／特殊需求<textarea rows={2} maxLength={1000} value={draft.note} onChange={e=>update("note",e.target.value)} placeholder="蠟燭數字、蛋糕文字、內餡調整等"/></label>
       </fieldset>
       <div className="staff-total"><span>訂單總額 <small>含加購</small></span><strong>{quote?money(quote.totalAmount):"請核對"}</strong></div>
+      {draft.status==="已付訂金"&&<div className="staff-total" aria-live="polite"><span>未收尾款 <small>{validDeposit?`已收訂金 ${money(deposit)}`:"請輸入有效訂金"}</small></span><strong>{validDeposit?money(quote.totalAmount-deposit):"—"}</strong></div>}
       {error&&<p role="alert" className="staff-error">{error}</p>}
       <div className="staff-buttons"><button type="submit" disabled={busy||disabled}>{retry?"重試確認訂單":busy?"儲存中…":"只建立訂單"}</button><button type="button" className="staff-open" disabled={busy||disabled} onClick={e=>submit(e,true)}>{retry?"重試並列印":"建立訂單並列印"}</button></div>
     </form>}
