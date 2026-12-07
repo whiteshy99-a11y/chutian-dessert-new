@@ -20,7 +20,7 @@ export default function OnsiteOrderForm({password,products,settings,disabled,onC
     if(lock.current||disabled)return;
     if(!request.current){
       if(!quote){setError("請核對商品與加購數量。");return;}
-      if(!validDeposit){setError("訂金須大於 0 且小於訂單總額；全額收款請選已付款。");return;}
+      if(!validDeposit){setError("訂金須大於 0 且小於訂單總額；全額收款請選已付清。");return;}
       if(!draft.name.trim()||!/^09\d{8}$/.test(draft.phone.replace(/[\s-]/g,""))||!draft.date||(staffNeedsBody(draft.product)&&!draft.cakeBody)){setError("請完整填寫姓名、手機、取貨日期及蛋糕體。");return;}
       if(warnings.length&&!draft.override){setError("請先確認急單或滿單仍可接單。");return;}
       request.current={requestId:crypto.randomUUID(),draft:{...draft,expectedTotal:quote.totalAmount}};
@@ -57,7 +57,7 @@ export default function OnsiteOrderForm({password,products,settings,disabled,onC
           <label>取貨日期<input required type="date" min={staffDate().today} value={draft.date} onChange={e=>update("date",e.target.value)}/></label>
           <label>取貨時間<select value={draft.pickupTime} onChange={e=>update("pickupTime",e.target.value)}>{staffPickupTimes.map(t=><option key={t}>{t}</option>)}</select></label>
           <label>付款方式<select value={draft.paymentMethod} onChange={e=>update("paymentMethod",e.target.value)}><option value="cash">門市現金付款</option><option value="bank">銀行轉帳匯款</option></select></label>
-          <label>付款狀態<select value={draft.status} onChange={e=>update("status",e.target.value)}><option>待付款</option><option>已付訂金</option><option>已付款</option></select></label>
+          <label>付款狀態<select value={draft.status} onChange={e=>update("status",e.target.value)}><option value="已付款">已付清</option><option value="已付訂金">付訂金</option><option value="待付款">待付款</option></select></label>
           {draft.status==="已付訂金"&&<label>已收訂金（元）<input type="number" inputMode="numeric" min="1" max={quote?Math.max(0,quote.totalAmount-1):undefined} step="1" required value={draft.depositAmount} onChange={e=>update("depositAmount",e.target.value)} placeholder="輸入實際收到的金額"/></label>}
         </div>
         <p className="staff-help">內餡／材料：{staffIngredients(draft.product,draft.cakeBody).join("、")||"依商品原配方"}</p>
