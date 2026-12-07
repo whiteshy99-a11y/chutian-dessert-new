@@ -15,9 +15,9 @@ function availableMonths(){
 
 const PRODUCTS = [
   {"id":"strawberry-christmas-tree","name":"草莓聖誕樹","image":"/products/strawberry-christmas-tree.jpeg","sizes":[{"label":"6 吋","price":1480}],"ingredients":["巧克力戚風蛋糕","香草外交官蛋奶醬","新鮮草莓","滑嫩布丁","香緹鮮奶油"]},
-  {"id":"strawberry-naked","name":"草莓裸蛋糕","image":"/products/strawberry-naked.jpeg","sizes":[{"label":"5 吋","price":980},{"label":"7 吋","price":1680}],"ingredients":["原味戚風蛋糕","香緹鮮奶油","新鮮草莓","滑嫩布丁","香草外交官蛋奶醬"]},
-  {id:"strawberry-chantilly",name:"草莓新鮮香緹",vegetarian:true,image:"/products/strawberry-chantilly.jpeg",sizes:[{label:"6 吋",price:880},{label:"8 吋",price:1330}],ingredients:["原味戚風蛋糕","新鮮草莓","手熬草莓果醬","滑嫩布丁"]},
   {id:"strawberry-smile",name:"草莓難哄",vegetarian:true,image:"/products/strawberry-smile.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:880},{label:"8 吋",price:1280}],ingredients:["原味蛋糕","新鮮草莓","布丁","手熬草莓醬"]},
+  {id:"strawberry-chantilly",name:"草莓新鮮香緹",vegetarian:true,image:"/products/strawberry-chantilly.jpeg",sizes:[{label:"6 吋",price:880},{label:"8 吋",price:1330}],ingredients:["原味戚風蛋糕","新鮮草莓","手熬草莓果醬","滑嫩布丁"]},
+  {"id":"strawberry-naked","name":"草莓裸蛋糕","image":"/products/strawberry-naked.jpeg","sizes":[{"label":"5 吋","price":980},{"label":"7 吋","price":1680}],"ingredients":["原味戚風蛋糕","香緹鮮奶油","新鮮草莓","滑嫩布丁","香草外交官蛋奶醬"]},
   {id:"strawberry-waterfall",name:"草莓瀑布",vegetarian:true,image:"/products/strawberry-waterfall.png",sizes:[{label:"6 吋",price:1250},{label:"8 吋",price:1680}],ingredients:["原味戚風蛋糕","兩層新鮮草莓","手熬草莓醬","香草蛋奶醬"]},
   {id:"fruit-basque",name:"水果焦香巴斯克（水果依季節搭配）",vegetarian:true,image:"/products/fruit-basque.jpeg",sizes:[{label:"6 吋",price:780}],ingredients:["焦香巴斯克乳酪蛋糕","當季新鮮水果","香緹鮮奶油"]},
   {id:"fruit-season",name:"水果季（水果依季節搭配）",vegetarian:true,image:"/products/fruit-season.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1250}],ingredients:["原味戚風蛋糕","當季新鮮水果","滑嫩布丁","香草外交官"]},
