@@ -165,15 +165,21 @@ export default function Home(){
       {["2d-cake"].includes(selectedProduct?.id)&&strawberryExtraPrice>0&&<label className="agree"><input type="checkbox" checked={extraStrawberry} onChange={e=>setExtraStrawberry(e.target.checked)}/>內餡加購｜新鮮草莓 +{money(strawberryExtraPrice)}（增加蛋糕內餡的草莓，非表面裝飾）</label>}
       {selectedBasePrice>0&&<>
         <div aria-live="polite" style={{background:"var(--milk)",border:"1px solid var(--line)",borderRadius:8,padding:"12px 15px",color:"var(--coffee)",fontSize:14,lineHeight:1.7}}>
-          <strong style={{display:"block",marginBottom:4}}>蛋糕隨附配件</strong>
+          <strong style={{display:"block",marginBottom:4}}>蛋糕已附贈</strong>
           <div>・{includedPlateForkGroups?`叉盤 ${includedPlateForkGroups} 組（${includedPlateForkGroups*5} 人份）`:"叉盤附贈數量請洽門市確認"}</div>
           <div>・基本款生日蠟燭 1 份（單支或數字款）</div>
           <div style={{borderTop:"1px solid var(--line)",marginTop:8,paddingTop:7,fontSize:12,color:"#806b60"}}>另有特殊造型蠟燭，可於門市選購。</div>
         </div>
-        <label>叉盤加購（每組 {money(WEBSITE_PLATE_FORK_PRICE)}／5 人份）
-          <input name="plateForkQuantity" type="number" min="0" max={WEBSITE_PLATE_FORK_MAX} step="1" inputMode="numeric" value={plateForkQuantity} onChange={e=>setPlateForkQuantity(Math.min(WEBSITE_PLATE_FORK_MAX,Math.max(0,Math.floor(Number(e.target.value)||0))))}/>
+        <div role="group" aria-labelledby="plate-fork-label" style={{display:"grid",gap:8}}>
+          <span id="plate-fork-label">叉盤加購（每組 {money(WEBSITE_PLATE_FORK_PRICE)}／5 人份）</span>
+          <div style={{display:"grid",gridTemplateColumns:"52px minmax(0,1fr) 52px",alignItems:"center",gap:8}}>
+            <button type="button" aria-label="減少叉盤加購數量" disabled={plateForkQuantity===0} onClick={()=>setPlateForkQuantity(q=>Math.max(0,q-1))} style={{width:"100%",height:48,padding:0,border:"1px solid var(--line)",borderRadius:6,background:"var(--milk)",color:"var(--coffee)",fontSize:24,touchAction:"manipulation",opacity:plateForkQuantity===0?0.45:1}}>−</button>
+            <output aria-live="polite" aria-label="叉盤加購組數" style={{display:"grid",placeItems:"center",height:48,border:"1px solid var(--line)",background:"white",borderRadius:6,fontSize:18,fontWeight:600}}>{plateForkQuantity}</output>
+            <button type="button" aria-label="增加叉盤加購數量" disabled={plateForkQuantity>=WEBSITE_PLATE_FORK_MAX} onClick={()=>setPlateForkQuantity(q=>Math.min(WEBSITE_PLATE_FORK_MAX,q+1))} style={{width:"100%",height:48,padding:0,border:"1px solid var(--line)",borderRadius:6,background:"var(--milk)",color:"var(--coffee)",fontSize:24,touchAction:"manipulation",opacity:plateForkQuantity>=WEBSITE_PLATE_FORK_MAX?0.45:1}}>+</button>
+          </div>
+          <input name="plateForkQuantity" type="hidden" value={plateForkQuantity}/>
           <span style={{fontSize:12,color:"#806b60"}}>{includedPlateForkGroups?`含附贈共 ${includedPlateForkGroups+plateForkQuantity} 組（${(includedPlateForkGroups+plateForkQuantity)*5} 人份）`:"每組 5 人份，僅計算額外加購數量。"}{plateForkQuantity===0&&"・不需額外加購"}</span>
-        </label>
+        </div>
         <div className="payment-summary"><span>蛋糕及加購總金額</span><strong>{money(selectedBasePrice+(extraStrawberry?strawberryExtraPrice:0)+plateForkQuantity*WEBSITE_PLATE_FORK_PRICE)}</strong></div>
       </>}
       <input type="hidden" name="productName" value={selectedProduct?.name||""}/>
