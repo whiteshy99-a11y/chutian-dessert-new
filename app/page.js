@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { WEBSITE_PLATE_FORK_PRICE, WEBSITE_PLATE_FORK_MAX } from "../lib/website-addons";
 
 function taipeiCurrentMonth(){
@@ -87,6 +87,32 @@ function ProductCard({p,onChoose}){
   </article>
 }
 
+function OrderProductPreview({product,size}){
+  const photoDialog=useRef(null);
+  const selectedOption=product.sizes.find(option=>option.label===size);
+  const sizePrice=selectedOption?`${selectedOption.label}｜${money(selectedOption.price)}${selectedOption.suffix?" "+selectedOption.suffix:""}`:"請選擇尺寸";
+  return <>
+    <div style={{display:"flex",alignItems:"center",gap:14,minWidth:0,background:"var(--milk)",border:"1px solid var(--line)",borderRadius:8,padding:10}}>
+      <button type="button" aria-label={`放大查看${product.name}照片`} onClick={()=>photoDialog.current?.showModal()} style={{flex:"0 0 auto",width:"min(108px, 34%)",aspectRatio:"1 / 1",padding:0,border:0,borderRadius:6,overflow:"hidden",background:"#fffaf4",cursor:"zoom-in"}}>
+        <img src={product.image} alt={product.name} style={{display:"block",width:"100%",height:"100%",objectFit:"contain"}}/>
+      </button>
+      <div aria-live="polite" style={{flex:1,minWidth:0,color:"var(--coffee)",lineHeight:1.55,overflowWrap:"anywhere"}}>
+        <div style={{fontSize:12,color:"#806b60"}}>您選擇的蛋糕</div>
+        <strong style={{display:"block",margin:"3px 0",fontSize:16,color:"var(--deep)"}}>{product.name}</strong>
+        <div style={{fontSize:14}}>{sizePrice}</div>
+        <div style={{fontSize:12,color:"#806b60",marginTop:4}}>請確認訂購款式・點擊照片放大</div>
+      </div>
+    </div>
+    <dialog ref={photoDialog} aria-label={`${product.name}照片預覽`} onClick={e=>{if(e.target===e.currentTarget)photoDialog.current?.close()}} style={{margin:"auto",padding:14,boxSizing:"border-box",width:"min(620px, calc(100vw - 24px))",maxHeight:"90vh",border:"1px solid var(--line)",borderRadius:12,background:"var(--cream)",color:"var(--deep)",overflow:"auto"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:12}}>
+        <strong style={{fontSize:16,overflowWrap:"anywhere"}}>{product.name}</strong>
+        <button type="button" onClick={()=>photoDialog.current?.close()} style={{flexShrink:0,background:"transparent",border:"1px solid var(--line)",color:"var(--coffee)",padding:"8px 12px",borderRadius:6,cursor:"pointer"}}>關閉</button>
+      </div>
+      <img src={product.image} alt={product.name} style={{display:"block",width:"100%",height:"auto",maxHeight:"72vh",objectFit:"contain",borderRadius:6}}/>
+    </dialog>
+  </>;
+}
+
 export default function Home(){
   const [cakeBody,setCakeBody]=useState(""),[cakeSize,setCakeSize]=useState(""),[extraStrawberry,setExtraStrawberry]=useState(false),[monthKey,setMonthKey]=useState(()=>{const {year,month}=taipeiCurrentMonth();return `${year}-${String(month).padStart(2,"0")}`}),[settings,setSettings]=useState(defaultSettings),[selected,setSelected]=useState(""),[productId,setProductId]=useState(""),[open,setOpen]=useState(false),[sending,setSending]=useState(false),[message,setMessage]=useState(""),[orderId,setOrderId]=useState("");
   const [plateForkQuantity,setPlateForkQuantity]=useState(0);
@@ -132,6 +158,7 @@ export default function Home(){
 
     {open&&<div className="modal" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="dialog"><button className="x" onClick={()=>setOpen(false)}>×</button>{orderId?<div className="order-success"><p className="success-icon">✓</p><p className="eyebrow">ORDER RECEIVED</p><h2>訂單已送出</h2><p>您的訂單資料已收到，請完成以下步驟。</p><div className="order-number"><span>訂單編號</span><strong>{orderId}</strong></div><div className="success-steps"><p><b>1.</b> 點下方按鈕前往 LINE</p><p><b>2.</b> LINE 會自動帶入訂單編號，請按「傳送」完成綁定</p><p><b>3.</b> 綁定成功後直接上傳匯款截圖</p><p><b>4.</b> 經店家確認款項後，訂單才正式成立</p></div><div className="success-reminder"><b>提醒您</b><br/>不需要自己輸入訂單編號；進入 LINE 後只要把已帶入的訂單編號傳送出去即可。</div>{settings.lineUrl&&<a className="line-success" href={(()=>{const m=settings.lineUrl.match(/@[A-Za-z0-9._-]+/);return m?`https://line.me/R/oaMessage/${encodeURIComponent(m[0])}/?${encodeURIComponent(orderId)}`:settings.lineUrl})()} target="_blank" rel="noreferrer">前往 LINE 綁定此訂單 →</a>}</div>:<><p className="eyebrow">ORDER FORM</p><h2>填寫訂購資料</h2><p className="selected-date">取貨日期：{selected}</p><form onSubmit={submit}>
       <label>訂購品項<select name="product" value={productId} onChange={e=>{setProductId(e.target.value);setCakeSize("");setCakeBody("");setExtraStrawberry(false)}} required><option value="">請選擇</option>{PRODUCTS.filter(p=>!p.custom&&!p.seasonalUnavailable).map(p=><option key={p.id} value={p.id} disabled={p.id==="baileys-tiramisu"&&selected<tiramisuEarliestDate()}>{p.name}{p.id==="baileys-tiramisu"?"（需提前5天預訂）":""}</option>)}</select></label>
+      {selectedProduct&&<OrderProductPreview key={selectedProduct.id} product={selectedProduct} size={cakeSize}/>}
       {selected<tiramisuEarliestDate()&&<p className="hint">貝禮詩提拉米蘇需提前5天預訂，請選擇 {tiramisuEarliestDate()} 或之後的可接單日期。</p>}
       <div className="two"><label>尺寸<select name="size" required value={cakeSize} onChange={e=>{setCakeSize(e.target.value);setExtraStrawberry(false)}}><option value="">請選擇</option>{selectedProduct?.sizes.map(s=><option key={s.label} value={s.label}>{s.label}｜{money(s.price)}{s.suffix?` ${s.suffix}`:""}</option>)}</select></label><label>取貨時間<select name="pickupTime" required><option value="">請選擇</option>{PICKUP_TIMES.map(t=><option key={t} value={t}>{t}</option>)}</select></label></div>
       {hasCakeBodyChoice&&<label>蛋糕體口味<select name="cakeBody" value={chosenCakeBody} onChange={e=>setCakeBody(e.target.value)} required><option value="">請選擇蛋糕體</option>{cakeBodyOptions.map(flavor=><option key={flavor} value={flavor}>{flavor}</option>)}</select></label>}
