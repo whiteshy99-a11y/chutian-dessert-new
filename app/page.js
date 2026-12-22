@@ -113,9 +113,61 @@ function OrderProductPreview({product,size}){
   </>;
 }
 
+// 依台灣日期判斷公告是否在顯示期間（起訖日期皆含當日）。
+function popupNoticeActive(notice,now=new Date()){
+  if(!notice || notice.enabled!==true || !notice.title || !notice.body || !notice.startDate || !notice.endDate)return false;
+  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now).map(p=>[p.type,p.value]));
+  const today=`${parts.year}-${parts.month}-${parts.day}`;
+  return today>=notice.startDate&&today<=notice.endDate;
+}
+function syncPopupNotice(dialog,notice,bookingOpen,seen,storage,now=new Date()){
+  if(!dialog)return;
+  if(bookingOpen||!popupNoticeActive(notice,now)){
+    if(dialog.open)dialog.close();
+    return;
+  }
+  if(dialog.open)return;
+  const key="chutian:popup:"+JSON.stringify([notice.title,notice.headline,notice.body,notice.startDate,notice.endDate]);
+  if(seen.has(key))return;
+  try{if(storage?.getItem(key)==="1"){seen.add(key);return;}}catch{}
+  if(typeof dialog.showModal!=="function")return;
+  dialog.showModal();
+  seen.add(key);
+  try{storage?.setItem(key,"1");}catch{}
+}
+function ImportantAnnouncement({notice,bookingOpen}){
+  const dialogRef=useRef(null),seen=useRef(new Set());
+  useEffect(()=>{
+    if(!notice)return;
+    let storage;
+    try{storage=window.sessionStorage;}catch{}
+    const sync=()=>syncPopupNotice(dialogRef.current,notice,bookingOpen,seen.current,storage);
+    sync();
+    const interval=window.setInterval(sync,30000);
+    window.addEventListener("focus",sync);
+    document.addEventListener("visibilitychange",sync);
+    return ()=>{window.clearInterval(interval);window.removeEventListener("focus",sync);document.removeEventListener("visibilitychange",sync);};
+  },[notice,bookingOpen]);
+  if(!notice)return null;
+  const holiday=notice.title?.includes("公休");
+  const close=()=>dialogRef.current?.close();
+  return <dialog ref={dialogRef} aria-labelledby="important-announcement-title" onClick={e=>{if(e.target===e.currentTarget)close()}} style={{margin:"auto",width:"min(460px, calc(100vw - 32px))",maxHeight:"86vh",boxSizing:"border-box",border:"1px solid #e2d5c5",borderRadius:16,padding:"24px 24px 22px",background:"#fffaf2",color:"#725744",textAlign:"center",boxShadow:"0 20px 70px #3a241b55",overflow:"auto"}}>
+    <button type="button" aria-label="關閉公告" onClick={close} style={{display:"grid",placeItems:"center",position:"absolute",top:6,right:6,width:44,height:44,background:"transparent",border:0,color:"#8a7565",fontSize:25,cursor:"pointer"}}>×</button>
+    <div aria-hidden="true" style={{fontSize:32,lineHeight:1.2,color:"#9d826b",margin:"4px 0 8px"}}>{holiday?"✈":"✿"}</div>
+    <h2 id="important-announcement-title" style={{fontSize:24,lineHeight:1.35,margin:"0 0 6px",overflowWrap:"anywhere"}}>{notice.title}</h2>
+    <p style={{fontSize:11,letterSpacing:".13em",margin:"0 0 17px",color:"#927e6d"}}>{holiday?"HOLIDAY NOTICE":"NOTICE"}</p>
+    <div style={{borderTop:"1px solid #dfd2c3",paddingTop:16}}>
+      {notice.headline&&<strong style={{display:"block",fontSize:26,lineHeight:1.35,marginBottom:8,overflowWrap:"anywhere"}}>{notice.headline}</strong>}
+      <div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:16,lineHeight:1.9,color:"#806b59"}}>{notice.body}</div>
+    </div>
+    <button type="button" onClick={close} style={{display:"block",width:"100%",minHeight:46,marginTop:22,border:0,borderRadius:24,background:"#765441",color:"white",fontSize:15,fontWeight:600,cursor:"pointer"}}>我知道了</button>
+  </dialog>;
+}
+
 export default function Home(){
   const [cakeBody,setCakeBody]=useState(""),[cakeSize,setCakeSize]=useState(""),[extraStrawberry,setExtraStrawberry]=useState(false),[monthKey,setMonthKey]=useState(()=>{const {year,month}=taipeiCurrentMonth();return `${year}-${String(month).padStart(2,"0")}`}),[settings,setSettings]=useState(defaultSettings),[selected,setSelected]=useState(""),[productId,setProductId]=useState(""),[open,setOpen]=useState(false),[sending,setSending]=useState(false),[message,setMessage]=useState(""),[orderId,setOrderId]=useState("");
   const [plateForkQuantity,setPlateForkQuantity]=useState(0);
+  const [popupNotice,setPopupNotice]=useState(null);
   const months=availableMonths();
   const activeMonth=months.find(m=>m.key===monthKey)||months[0];
   useEffect(()=>{if(!months.some(m=>m.key===monthKey))setMonthKey(months[0].key)},[monthKey]);
@@ -129,6 +181,7 @@ export default function Home(){
   const selectedBasePrice=selectedProduct?.sizes?.find(x=>x.label===cakeSize)?.price||0;
   const includedPlateForkGroups=({"4 吋":1,"5 吋":1,"6 吋":1,"7 吋":2,"8 吋":2,"10 吋":3})[cakeSize];
   useEffect(()=>{fetch("/api/settings").then(r=>r.json()).then(d=>setSettings({...defaultSettings,...d})).catch(()=>{});},[]);
+  useEffect(()=>{let cancelled=false;fetch("/api/admin/settings",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!cancelled&&d?.popupAnnouncement)setPopupNotice(d.popupAnnouncement)}).catch(()=>{});return ()=>{cancelled=true;};},[]);
   function chooseDate(key){setSelected(key);setOpen(true);setMessage("");setOrderId("")}
   function chooseProduct(id){setProductId(id);if(id==="baileys-tiramisu"&&selected<tiramisuEarliestDate())setSelected("");document.querySelector("#calendar")?.scrollIntoView({behavior:"smooth"})}
   async function submit(e){e.preventDefault();if(productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate()){setMessage("貝禮詩提拉米蘇需提前5天預訂，請重新選擇取貨日期。");return;}const form=e.currentTarget;setSending(true);setMessage("");setOrderId("");const data=Object.fromEntries(new FormData(form).entries());try{const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,product:selectedProduct?.name||data.product,date:selected,paymentMethod:"bank",cakeBody:hasCakeBodyChoice?chosenCakeBody:"",extraStrawberry:strawberryExtraPrice>0&&extraStrawberry,plateForkQuantity})});const result=await r.json().catch(()=>({}));if(!r.ok)throw new Error(result.error||(r.status>=500?"系統暫時無法建立訂單，請洽官方 LINE 協助。":"訂單資料未通過驗證，請確認填寫內容。"));setOrderId(result.orderId||"");form.reset();setProductId("");setCakeSize("");setCakeBody("");setExtraStrawberry(false);setPlateForkQuantity(0)}catch(err){setMessage(err instanceof TypeError?"網路連線異常，請確認連線後重試；重送前請先向店家確認是否已收到訂單。":err instanceof Error?err.message:"訂單送出失敗，請洽官方 LINE 協助。") }finally{setSending(false)}}
@@ -155,6 +208,7 @@ export default function Home(){
     </main>
     <footer><div className="brand-text footer-brand"><span className="brand-title">✿ 初甜趣</span><span className="brand-subtitle">HANDMADE DESSERT · SINCE 2026</span></div><small>© 2026 Chutian Bake. All Rights Reserved.</small></footer>
     {settings.lineUrl&&<a className="line-float" href={settings.lineUrl} target="_blank" rel="noreferrer">LINE 客服</a>}
+    <ImportantAnnouncement notice={popupNotice} bookingOpen={open}/>
 
     {open&&<div className="modal" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}}><div className="dialog"><button className="x" onClick={()=>setOpen(false)}>×</button>{orderId?<div className="order-success"><p className="success-icon">✓</p><p className="eyebrow">ORDER RECEIVED</p><h2>訂單已送出</h2><p>您的訂單資料已收到，請完成以下步驟。</p><div className="order-number"><span>訂單編號</span><strong>{orderId}</strong></div><div className="success-steps"><p><b>1.</b> 點下方按鈕前往 LINE</p><p><b>2.</b> LINE 會自動帶入訂單編號，請按「傳送」完成綁定</p><p><b>3.</b> 綁定成功後直接上傳匯款截圖</p><p><b>4.</b> 經店家確認款項後，訂單才正式成立</p></div><div className="success-reminder"><b>提醒您</b><br/>不需要自己輸入訂單編號；進入 LINE 後只要把已帶入的訂單編號傳送出去即可。</div>{settings.lineUrl&&<a className="line-success" href={(()=>{const m=settings.lineUrl.match(/@[A-Za-z0-9._-]+/);return m?`https://line.me/R/oaMessage/${encodeURIComponent(m[0])}/?${encodeURIComponent(orderId)}`:settings.lineUrl})()} target="_blank" rel="noreferrer">前往 LINE 綁定此訂單 →</a>}</div>:<><p className="eyebrow">ORDER FORM</p><h2>填寫訂購資料</h2><p className="selected-date">取貨日期：{selected}</p><form onSubmit={submit}>
       <label>訂購品項<select name="product" value={productId} onChange={e=>{setProductId(e.target.value);setCakeSize("");setCakeBody("");setExtraStrawberry(false)}} required><option value="">請選擇</option>{PRODUCTS.filter(p=>!p.custom&&!p.seasonalUnavailable).map(p=><option key={p.id} value={p.id} disabled={p.id==="baileys-tiramisu"&&selected<tiramisuEarliestDate()}>{p.name}{p.id==="baileys-tiramisu"?"（需提前5天預訂）":""}</option>)}</select></label>
