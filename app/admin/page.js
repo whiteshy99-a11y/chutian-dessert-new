@@ -59,6 +59,10 @@ export default function Admin(){
   const clearPins=()=>setPinned([]);
   const keepOrder=id=>setPinned(current=>current.includes(id)?current:[...current,id]);
   const [msg,setMsg]=useState("");
+  const [popupNotice,setPopupNotice]=useState(null);
+  const [popupMsg,setPopupMsg]=useState("");
+  const [popupWorking,setPopupWorking]=useState(false);
+
   const [working,setWorking]=useState("");
   const [authenticated,setAuthenticated]=useState(false);
   const [closedDatesText,setClosedDatesText]=useState("");
@@ -93,7 +97,31 @@ export default function Admin(){
       setOnsiteExtras(salesJson.extrasByDate?.[onsiteDate]||[]);
     }
     setAuthenticated(true);
+    loadPopupNotice();
     setMsg(salesResponse.ok?"":salesJson.error||"營收資料讀取失敗");
+  }
+  async function loadPopupNotice(){
+    setPopupWorking(true);setPopupMsg("讀取公告中…");
+    try{
+      const r=await fetch("/api/admin/settings",{cache:"no-store"});
+      const j=await r.json();
+      if(!r.ok||!j.popupAnnouncement)throw new Error(j.error||"公告讀取失敗");
+      setPopupNotice(j.popupAnnouncement);setPopupMsg("");
+    }catch(e){setPopupMsg(e.message||"公告讀取失敗，請重新讀取。");}
+    finally{setPopupWorking(false);}
+  }
+  function updatePopupField(key,value){setPopupNotice(current=>({...current,[key]:value}));setPopupMsg("");}
+  async function savePopupNotice(){
+    if(!popupNotice||popupWorking)return;
+    setPopupWorking(true);setPopupMsg("儲存公告中…");
+    try{
+      const r=await fetch("/api/admin/settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password,action:"save-popup-announcement",popupAnnouncement:popupNotice})});
+      const j=await r.json();
+      if(!r.ok||!j.ok)throw new Error(j.error||"公告儲存失敗");
+      setPopupNotice(j.popupAnnouncement);
+      setPopupMsg("公告已儲存並同步至官網。");
+    }catch(e){setPopupMsg(e.message||"公告儲存失敗，請重試。");}
+    finally{setPopupWorking(false);}
   }
   const updateList=(key,value)=>setData({...data,[key]:value.split(/\s*,\s*|\n+/).filter(Boolean)});
   const updateField=(key,value)=>setData({...data,[key]:value});
@@ -332,6 +360,24 @@ export default function Admin(){
       {printConfirm&&<div className="print-overlay" role="presentation"><div className="print-modal" role="dialog" aria-modal="true" aria-label="確認紙本列印"><h3>訂單是否已成功印出？</h3><p>{printConfirm.orderId}</p><p>請確認紙本完整印出；付款狀態若有變更，可直接手寫標記。</p>{printConfirm.error&&<p role="alert" style={{color:"#aa4939"}}>{printConfirm.error}</p>}<button type="button" className="print-action" disabled={!!working} onClick={()=>savePrint(printConfirm.orderId,true,printConfirm.status)}>✓ 已成功列印</button><button type="button" disabled={!!working} onClick={dismissPrint}>尚未印出／取消列印</button></div></div>}
     </section>
     <section><h2>首頁與客服</h2><label>首頁公告<input value={data.announcement||""} onChange={e=>updateField("announcement",e.target.value)} placeholder="例如：父親節檔期已滿單"/></label><label>LINE 官方帳號連結<input value={data.lineUrl||""} onChange={e=>updateField("lineUrl",e.target.value)} placeholder="https://lin.ee/xxxxxxx"/></label><label>客服回覆時間<input value={data.serviceHours||""} onChange={e=>updateField("serviceHours",e.target.value)}/></label><label>Google 地圖連結<input value={data.mapUrl||""} onChange={e=>updateField("mapUrl",e.target.value)}/></label><label>Google 評論連結<input value={data.reviewUrl||""} onChange={e=>updateField("reviewUrl",e.target.value)}/></label></section>
+    <section><h2>重要公告（彈出視窗）</h2>
+      {popupNotice?<div style={{display:"grid",gap:12}}>
+        <label style={{display:"flex",alignItems:"center",gap:10,margin:0,fontWeight:700}}><input type="checkbox" checked={popupNotice.enabled} disabled={popupWorking} onChange={e=>updatePopupField("enabled",e.target.checked)} style={{width:18,height:18,flexShrink:0}}/>啟用彈出公告</label>
+        <label>公告標題<input value={popupNotice.title} maxLength={80} disabled={popupWorking} onChange={e=>updatePopupField("title",e.target.value)} placeholder="例如：初甜趣・公休公告"/></label>
+        <label>重點文字（選填）<input value={popupNotice.headline} maxLength={80} disabled={popupWorking} onChange={e=>updatePopupField("headline",e.target.value)} placeholder="例如：1/21－1/26"/></label>
+        <label>公告內容<textarea rows="5" value={popupNotice.body} maxLength={1200} disabled={popupWorking} onChange={e=>updatePopupField("body",e.target.value)}/></label>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,160px),1fr))",gap:12}}>
+          <label>開始顯示日期<input type="date" value={popupNotice.startDate} disabled={popupWorking} onChange={e=>updatePopupField("startDate",e.target.value)}/></label>
+          <label>最後顯示日期<input type="date" value={popupNotice.endDate} min={popupNotice.startDate||undefined} disabled={popupWorking} onChange={e=>updatePopupField("endDate",e.target.value)}/></label>
+        </div>
+        <p className="privacy" style={{margin:0}}>依台灣時間，起訖日期皆含當日。同一個瀏覽分頁只顯示一次；公告到期後停止顯示。公休取貨日期請另於下方行事曆設定，不會自動更動。</p>
+        <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+          <button type="button" disabled={popupWorking} onClick={savePopupNotice} style={{background:"#765441",color:"white",border:0,borderRadius:8,padding:"12px 18px",cursor:popupWorking?"wait":"pointer"}}>儲存公告設定</button>
+          <button type="button" disabled={popupWorking} onClick={loadPopupNotice}>重新讀取公告</button>
+        </div>
+      </div>:<button type="button" disabled={popupWorking} onClick={loadPopupNotice}>讀取公告設定</button>}
+      {popupMsg&&<p role="status" style={{fontSize:14,color:"#765441",fontWeight:700,marginTop:10}}>{popupMsg}</p>}
+    </section>
     <section><h2>匯款資訊</h2><div className="grid3"><input value={data.bankName||""} onChange={e=>updateField("bankName",e.target.value)} placeholder="銀行名稱"/><input value={data.bankCode||""} onChange={e=>updateField("bankCode",e.target.value)} placeholder="銀行代碼"/><input value={data.bankAccount||""} onChange={e=>updateField("bankAccount",e.target.value)} placeholder="匯款帳號"/></div><label>匯款提醒<textarea rows="3" value={data.bankNote||""} onChange={e=>updateField("bankNote",e.target.value)}/></label><p className="privacy">網站不顯示戶名；訂單不設定匯款期限，也不會自動取消。</p></section>
     <section><h2>行事曆</h2>
       <label>滿單日期（可一次輸入多天）
