@@ -101,6 +101,7 @@ export default function Home(){
   const hasCakeBodyChoice=selectedProduct&&!selectedProduct.custom&&! ["fruit-basque","lemon-cake","baileys-tiramisu"].includes(selectedProduct.id);
   const strawberryExtraPrice=["2d-cake"].includes(selectedProduct?.id)?({"6 吋":100,"8 吋":150}[cakeSize]||0):0;
   const selectedBasePrice=selectedProduct?.sizes?.find(x=>x.label===cakeSize)?.price||0;
+  const includedPlateForkGroups=({"4 吋":1,"6 吋":1,"8 吋":2})[cakeSize];
   useEffect(()=>{fetch("/api/settings").then(r=>r.json()).then(d=>setSettings({...defaultSettings,...d})).catch(()=>{});},[]);
   function chooseDate(key){setSelected(key);setOpen(true);setMessage("");setOrderId("")}
   function chooseProduct(id){setProductId(id);if(id==="baileys-tiramisu"&&selected<tiramisuEarliestDate())setSelected("");document.querySelector("#calendar")?.scrollIntoView({behavior:"smooth"})}
@@ -135,7 +136,19 @@ export default function Home(){
       <div className="two"><label>尺寸<select name="size" required value={cakeSize} onChange={e=>{setCakeSize(e.target.value);setExtraStrawberry(false)}}><option value="">請選擇</option>{selectedProduct?.sizes.map(s=><option key={s.label} value={s.label}>{s.label}｜{money(s.price)}{s.suffix?` ${s.suffix}`:""}</option>)}</select></label><label>取貨時間<select name="pickupTime" required><option value="">請選擇</option>{PICKUP_TIMES.map(t=><option key={t} value={t}>{t}</option>)}</select></label></div>
       {hasCakeBodyChoice&&<label>蛋糕體口味<select name="cakeBody" value={chosenCakeBody} onChange={e=>setCakeBody(e.target.value)} required><option value="">請選擇蛋糕體</option>{cakeBodyOptions.map(flavor=><option key={flavor} value={flavor}>{flavor}</option>)}</select></label>}
       {["2d-cake"].includes(selectedProduct?.id)&&strawberryExtraPrice>0&&<label className="agree"><input type="checkbox" checked={extraStrawberry} onChange={e=>setExtraStrawberry(e.target.checked)}/>內餡加購｜新鮮草莓 +{money(strawberryExtraPrice)}（增加蛋糕內餡的草莓，非表面裝飾）</label>}
-      {selectedBasePrice>0&&<><label>叉盤加購（每份 {money(WEBSITE_PLATE_FORK_PRICE)}）<input name="plateForkQuantity" type="number" min="0" max={WEBSITE_PLATE_FORK_MAX} step="1" inputMode="numeric" value={plateForkQuantity} onChange={e=>setPlateForkQuantity(Math.min(WEBSITE_PLATE_FORK_MAX,Math.max(0,Math.floor(Number(e.target.value)||0))))}/></label><div className="payment-summary"><span>蛋糕及加購總金額</span><strong>{money(selectedBasePrice+(extraStrawberry?strawberryExtraPrice:0)+plateForkQuantity*WEBSITE_PLATE_FORK_PRICE)}</strong></div></>}
+      {selectedBasePrice>0&&<>
+        <div aria-live="polite" style={{background:"var(--milk)",border:"1px solid var(--line)",borderRadius:8,padding:"12px 15px",color:"var(--coffee)",fontSize:14,lineHeight:1.7}}>
+          <strong style={{display:"block",marginBottom:4}}>蛋糕隨附配件</strong>
+          <div>・{includedPlateForkGroups?`叉盤 ${includedPlateForkGroups} 組（${includedPlateForkGroups*5} 人份）`:"叉盤附贈數量請洽門市確認"}</div>
+          <div>・基本款生日蠟燭 1 份（單支或數字款）</div>
+          <div style={{borderTop:"1px solid var(--line)",marginTop:8,paddingTop:7,fontSize:12,color:"#806b60"}}>另有特殊造型蠟燭，可於門市選購。</div>
+        </div>
+        <label>叉盤加購（每組 {money(WEBSITE_PLATE_FORK_PRICE)}／5 人份）
+          <input name="plateForkQuantity" type="number" min="0" max={WEBSITE_PLATE_FORK_MAX} step="1" inputMode="numeric" value={plateForkQuantity} onChange={e=>setPlateForkQuantity(Math.min(WEBSITE_PLATE_FORK_MAX,Math.max(0,Math.floor(Number(e.target.value)||0))))}/>
+          <span style={{fontSize:12,color:"#806b60"}}>{includedPlateForkGroups?`含附贈共 ${includedPlateForkGroups+plateForkQuantity} 組（${(includedPlateForkGroups+plateForkQuantity)*5} 人份）`:"每組 5 人份，僅計算額外加購數量。"}{plateForkQuantity===0&&"・不需額外加購"}</span>
+        </label>
+        <div className="payment-summary"><span>蛋糕及加購總金額</span><strong>{money(selectedBasePrice+(extraStrawberry?strawberryExtraPrice:0)+plateForkQuantity*WEBSITE_PLATE_FORK_PRICE)}</strong></div>
+      </>}
       <input type="hidden" name="productName" value={selectedProduct?.name||""}/>
       <div className="two"><label>用途<select name="occasion"><option>生日</option><option>彌月</option><option>節慶</option><option>公司活動</option><option>其他</option></select></label></div>
       <div className="two"><label>姓名<input name="name" required/></label><label>電話<input name="phone" inputMode="tel" required/></label></div><label>LINE 顯示名稱<input name="lineName" placeholder="方便店家核對聯絡"/></label>
