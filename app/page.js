@@ -127,7 +127,7 @@ export default function Home(){
   const hasCakeBodyChoice=selectedProduct&&!selectedProduct.custom&&! ["fruit-basque","lemon-cake","baileys-tiramisu"].includes(selectedProduct.id);
   const strawberryExtraPrice=["2d-cake"].includes(selectedProduct?.id)?({"6 吋":100,"8 吋":150}[cakeSize]||0):0;
   const selectedBasePrice=selectedProduct?.sizes?.find(x=>x.label===cakeSize)?.price||0;
-  const includedPlateForkGroups=({"4 吋":1,"6 吋":1,"8 吋":2})[cakeSize];
+  const includedPlateForkGroups=({"4 吋":1,"5 吋":1,"6 吋":1,"7 吋":2,"8 吋":2,"10 吋":3})[cakeSize];
   useEffect(()=>{fetch("/api/settings").then(r=>r.json()).then(d=>setSettings({...defaultSettings,...d})).catch(()=>{});},[]);
   function chooseDate(key){setSelected(key);setOpen(true);setMessage("");setOrderId("")}
   function chooseProduct(id){setProductId(id);if(id==="baileys-tiramisu"&&selected<tiramisuEarliestDate())setSelected("");document.querySelector("#calendar")?.scrollIntoView({behavior:"smooth"})}
