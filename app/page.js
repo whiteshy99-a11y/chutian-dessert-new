@@ -103,9 +103,12 @@ const CALENDAR_STYLE = `
   #calendar .dot.limited{background:#EFE4C6;border:1px solid #D7BF89;}
   #calendar .dot.closed{background:#E9E7E4;border:1px solid #D9D5CF;}
   @media(max-width:520px){
-    #calendar .calendar{padding:12px;}
+    #calendar.calendar-section{padding-inline:8px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));}
+    #calendar .calendar{width:100%;padding:8px;}
     #calendar .calendar-month-nav{padding:10px;margin-bottom:12px;}
-    #calendar .days button{font-size:15px;}
+    #calendar .week,#calendar .days{gap:4px;}
+    #calendar .days button{font-size:17px;}
+    #calendar .hint{padding-inline:12px;}
   }
 `;
 
