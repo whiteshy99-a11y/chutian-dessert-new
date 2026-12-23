@@ -70,10 +70,49 @@ function tiramisuEarliestDate(today=taipeiBookingCutoff().today){
   date.setUTCDate(date.getUTCDate()+5);
   return date.toISOString().slice(0,10);
 }
-function Calendar({year,month, settings, selected, onSelect, tiramisu=false}) {
+function CalendarMonthNavigation({months,activeMonth,onChange}){
+  const index=months.findIndex(m=>m.key===activeMonth.key);
+  const previous=months[index-1],next=months[index+1];
+  return <div className="calendar-month-nav">
+    <button type="button" aria-label="上一個月" disabled={!previous} onClick={()=>{if(previous)onChange(previous.key)}}><span className="month-chevron previous" aria-hidden="true"/></button>
+    <div className="calendar-month-label" aria-live="polite"><strong>{activeMonth.month} 月</strong><span>{activeMonth.year}</span></div>
+    <button type="button" aria-label="下一個月" disabled={!next} onClick={()=>{if(next)onChange(next.key)}}><span className="month-chevron" aria-hidden="true"/></button>
+  </div>
+}
+
+const CALENDAR_STYLE = `
+  #calendar .calendar{background:#FAF7F1;border:0;border-radius:16px;margin:28px auto 0;padding:24px;max-width:760px;}
+  #calendar .calendar-month-nav{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:12px;background:#F0EAE0;border-radius:12px;padding:14px;margin-bottom:20px;}
+  #calendar .calendar-month-nav button{display:grid;place-items:center;width:48px;height:48px;min-width:44px;min-height:44px;padding:0;border:1px solid #D5C9B9;border-radius:50%;background:transparent;color:#78624F;cursor:pointer;touch-action:manipulation;}
+  #calendar .calendar-month-nav button:disabled{opacity:.36;cursor:default;}
+  #calendar .calendar-month-nav button:not(:disabled):hover{background:#EEE4D7;}
+  #calendar .calendar-month-nav button:focus-visible,#calendar .days button:focus-visible{outline:2px solid #725440;outline-offset:2px;}
+  #calendar .month-chevron{width:10px;height:10px;border-right:1.7px solid currentColor;border-top:1.7px solid currentColor;transform:rotate(45deg);margin-right:3px;}
+  #calendar .month-chevron.previous{transform:rotate(-135deg);margin-right:0;margin-left:3px;}
+  #calendar .calendar-month-label{display:flex;flex-direction:column;align-items:center;gap:4px;color:#695342;line-height:1.3;}
+  #calendar .calendar-month-label strong{font-size:clamp(26px,4vw,32px);font-weight:600;}
+  #calendar .calendar-month-label span{font-size:14px;color:#8C7868;}
+  #calendar .week,#calendar .days{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
+  #calendar .week b{font-weight:400;color:#998D80;padding:8px 0 10px;}
+  #calendar .days button,#calendar .days span{border-radius:8px;min-width:0;}
+  #calendar .days button{padding:0;font-size:16px;font-weight:500;touch-action:manipulation;}
+  #calendar .days .open{background:#EEE4D7;color:#725440;}
+  #calendar .days .closed{background:#E9E7E4;color:#ACA7A0;}
+  #calendar .dot{border-radius:2px;}
+  #calendar .dot.open{background:#EEE4D7;border:1px solid #D5C9B9;}
+  #calendar .dot.limited{background:#EFE4C6;border:1px solid #D7BF89;}
+  #calendar .dot.closed{background:#E9E7E4;border:1px solid #D9D5CF;}
+  @media(max-width:520px){
+    #calendar .calendar{padding:12px;}
+    #calendar .calendar-month-nav{padding:10px;margin-bottom:12px;}
+    #calendar .days button{font-size:15px;}
+  }
+`;
+
+function Calendar({year,month, settings, selected, onSelect, tiramisu=false, monthNavigation}) {
   const first=new Date(year,month-1,1).getDay(), days=new Date(year,month,0).getDate();
   const cells=Array(first).fill(null).concat(Array.from({length:days},(_,i)=>i+1));
-  return <div className="calendar"><div className="week">{["日","一","二","三","四","五","六"].map(x=><b key={x}>{x}</b>)}</div><div className="days">{cells.map((d,i)=>{
+  return <div className="calendar"><style>{CALENDAR_STYLE}</style>{monthNavigation}<div className="week">{["日","一","二","三","四","五","六"].map(x=><b key={x}>{x}</b>)}</div><div className="days">{cells.map((d,i)=>{
     if(!d)return <span key={`e${i}`}/>; const key=dateKey(year,month,d),cutoff=taipeiBookingCutoff(),sameDay=key===cutoff.today,nextDayAfterCutoff=cutoff.after20&&key===cutoff.tomorrow,closed=key<cutoff.today||settings.closedDates.includes(key)||sameDay||nextDayAfterCutoff||(tiramisu&&key<tiramisuEarliestDate(cutoff.today)),limited=settings.limitedDates.includes(key),active=selected===key;
     return <button key={key} className={`${closed?"closed":limited?"limited":"open"} ${active?"active":""}`} disabled={closed} onClick={()=>onSelect(key)}>{d}</button>
   })}</div></div>
@@ -192,7 +231,7 @@ export default function Home(){
       {settings.announcement&&<div className="announcement">📢 {settings.announcement}</div>}
       <section className="hero hero-photo"><div className="hero-copy"><p className="eyebrow">CHUTIAN BAKE · KAOHSIUNG</p><h1><span>每一口，</span><br/><span className="hero-title-line2">都是手作的溫度</span></h1><p className="lead">動物性鮮奶油、新鮮水果、日本進口麵粉與減糖配方。</p><a className="primary" href="#products">瀏覽商品 →</a><p className="note">奶油不甜膩，是客人最常給初甜趣的回饋。</p></div><div className="hero-fixed-photo"><img src="/products/fruit-season.jpeg" alt="水果季蛋糕"/></div></section>
 
-      <section id="calendar" className="section calendar-section"><p className="eyebrow">AVAILABLE DATES</p><h2>選擇取貨日期</h2><div className="months">{months.map(m=><button key={m.key} className={activeMonth.key===m.key?"on":""} onClick={()=>setMonthKey(m.key)}>{m.label}</button>)}</div><Calendar year={activeMonth.year} month={activeMonth.month} settings={settings} selected={selected} onSelect={chooseDate} tiramisu={productId==="baileys-tiramisu"}/>{productId==="baileys-tiramisu"&&<p className="hint">貝禮詩提拉米蘇需提前5天預訂，最早可預訂日期：{tiramisuEarliestDate()}（仍須為可接單日期）。 <button type="button" onClick={()=>setProductId("")}>查看所有蛋糕可訂日期</button></p>}<div className="legend"><span><i className="dot open"/>可預訂</span><span><i className="dot limited"/>剩少量</span><span><i className="dot closed"/>已滿單</span></div><p className="hint">點選可預訂日期填寫訂購資料；灰色日期無法選擇。當日訂單皆視為急單；每日晚上 8:00 後，隔日訂單也視為急單，請先洽官方 LINE 詢問。</p>{settings.lineUrl&&<a className="product-action" href={settings.lineUrl} target="_blank" rel="noreferrer">LINE 詢問急單 →</a>}</section>
+      <section id="calendar" className="section calendar-section"><p className="eyebrow">AVAILABLE DATES</p><h2>選擇取貨日期</h2><Calendar monthNavigation={<CalendarMonthNavigation months={months} activeMonth={activeMonth} onChange={setMonthKey}/>} year={activeMonth.year} month={activeMonth.month} settings={settings} selected={selected} onSelect={chooseDate} tiramisu={productId==="baileys-tiramisu"}/>{productId==="baileys-tiramisu"&&<p className="hint">貝禮詩提拉米蘇需提前5天預訂，最早可預訂日期：{tiramisuEarliestDate()}（仍須為可接單日期）。 <button type="button" onClick={()=>setProductId("")}>查看所有蛋糕可訂日期</button></p>}<div className="legend"><span><i className="dot open"/>可預訂</span><span><i className="dot limited"/>剩少量</span><span><i className="dot closed"/>已滿單</span></div><p className="hint">點選可預訂日期填寫訂購資料；灰色日期無法選擇。當日訂單皆視為急單；每日晚上 8:00 後，隔日訂單也視為急單，請先洽官方 LINE 詢問。</p>{settings.lineUrl&&<a className="product-action" href={settings.lineUrl} target="_blank" rel="noreferrer">LINE 詢問急單 →</a>}</section>
 
       <section className="features">{[["♨","動物性鮮奶油","不使用植物性鮮奶油"],["♧","嚴選食材","新鮮水果與日本進口麵粉"],["♢","減糖配方","保留食材原本的香氣"],["♡","小量手作","依訂單製作每一顆蛋糕"]].map(x=><article key={x[1]}><b>{x[0]}</b><h3>{x[1]}</h3><p>{x[2]}</p></article>)}</section>
 
