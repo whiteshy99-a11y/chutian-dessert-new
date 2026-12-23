@@ -206,6 +206,40 @@ function ImportantAnnouncement({notice,bookingOpen}){
   </dialog>;
 }
 
+function ContactActionIcon({kind}){
+  return <span className="contact-pill-icon" aria-hidden="true">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+      {kind==="cake"?<><path d="M4 20h16M5 20v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M5 15c1.5 0 1.5 1.5 3 1.5s1.5-1.5 4-1.5 2.5 1.5 4 1.5 1.5-1.5 3-1.5M8 11V8m4 3V8m4 3V8M8 5V4m4 1V4m4 1V4"/></>:kind==="line"?<path d="M20.5 11.6a8.5 8.5 0 0 1-8.8 8.2 9.7 9.7 0 0 1-3.6-.7L4 20l1.1-4a7.7 7.7 0 0 1-1.6-4.4 8.5 8.5 0 0 1 17 0Z"/>:<><path d="M20 10c0 5.3-8 11-8 11S4 15.3 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></>}
+    </svg>
+  </span>
+}
+
+const CONTACT_ACTION_STYLE = `
+  #contact .contact-actions.contact-capsules{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:18px;}
+  #contact .contact-actions .contact-pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:72px;min-height:72px;margin:0;padding:8px 16px 8px 8px;border:0;border-radius:999px;background:#F0E4E0;color:#694740;font-size:16px;line-height:1.3;text-decoration:none;white-space:nowrap;cursor:pointer;touch-action:manipulation;}
+  #contact .contact-actions .contact-pill--booking{background:#CFAEA7;}
+  #contact .contact-pill-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:#FFFBF6;color:#694740;}
+  #contact .contact-pill--booking .contact-pill-icon{background:#F9ECE6;}
+  #contact .contact-actions .contact-pill:focus-visible{outline:2px solid #725440;outline-offset:3px;}
+  @media(hover:hover){#contact .contact-actions .contact-pill:hover{filter:brightness(.96);}}
+  @media(max-width:520px){
+    #contact .contact-actions.contact-capsules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    #contact .contact-actions .contact-pill{width:100%;font-size:14px;padding:8px;gap:6px;min-width:0;}
+    #contact .contact-actions .contact-pill--booking{grid-column:1/-1;font-size:16px;}
+    #contact .contact-pill-icon{flex-basis:36px;width:36px;height:36px;}
+    #contact .contact-pill--booking .contact-pill-icon{flex-basis:44px;width:44px;height:44px;}
+  }
+`;
+
+function ContactActions({settings}){
+  return <div className="contact-actions contact-capsules">
+    <style>{CONTACT_ACTION_STYLE}</style>
+    <a className="contact-pill contact-pill--booking" href="#calendar" aria-label="查看可訂日期"><ContactActionIcon kind="cake"/>可訂日期</a>
+    {settings.lineUrl&&<a className="contact-pill" href={settings.lineUrl} target="_blank" rel="noreferrer"><ContactActionIcon kind="line"/>LINE 客服</a>}
+    {settings.mapUrl&&<a className="contact-pill" href={settings.mapUrl} target="_blank" rel="noreferrer" aria-label="Google 地圖導航"><ContactActionIcon kind="map"/>地圖導航</a>}
+  </div>
+}
+
 export default function Home(){
   const [cakeBody,setCakeBody]=useState(""),[cakeSize,setCakeSize]=useState(""),[extraStrawberry,setExtraStrawberry]=useState(false),[monthKey,setMonthKey]=useState(()=>{const {year,month}=taipeiCurrentMonth();return `${year}-${String(month).padStart(2,"0")}`}),[settings,setSettings]=useState(defaultSettings),[selected,setSelected]=useState(""),[productId,setProductId]=useState(""),[open,setOpen]=useState(false),[sending,setSending]=useState(false),[message,setMessage]=useState(""),[orderId,setOrderId]=useState("");
   const [plateForkQuantity,setPlateForkQuantity]=useState(0);
@@ -246,7 +280,7 @@ export default function Home(){
 
       <section className="section faq" id="faq"><p className="eyebrow">ORDER INFORMATION</p><h2>訂購與取貨</h2><div className="faq-grid"><details><summary>取貨方式</summary><p>門市自取為主，如有配送需求，可協助安排 Lalamove，運費由顧客自行負擔。</p></details><details><summary>送出表單就代表訂單成立嗎？</summary><p>送出訂單後，請加入 LINE 客服提供訂單編號、上傳付款截圖，經店家確認後訂單才會成立。</p></details><details><summary>客製蛋糕多久前預訂？</summary><p>客製道具需至少提前 14～30 個工作天預訂，並先透過官方 LINE 討論主題、造型與報價。</p></details><details><summary>付款方式</summary><p>銀行轉帳匯款</p></details><details><summary>訂購流程</summary><p>Step 1　填寫訂購資料並送出訂單<br/>Step 2　加入官方 LINE 客服<br/>Step 3　傳送訂單編號完成綁定<br/>Step 4　上傳匯款資訊（截圖），待店家確認後訂單成立</p></details></div></section>
 
-      <section id="contact" className="contact"><p className="eyebrow">CONTACT US</p><h2>把重要的日子，<br/>交給甜甜的我們。</h2><p><a href="tel:0976172288">0976-172-288</a>　高雄市鳳山區經武路353之1號</p><p className="service-hours">客服回覆時間：{settings.serviceHours}</p><p className="delivery-note">門市自取｜可協助安排 Lalamove，運費由顧客負擔</p><div className="contact-actions"><a className="primary" href="#calendar">查看可訂日期 →</a>{settings.lineUrl&&<a className="secondary" href={settings.lineUrl} target="_blank" rel="noreferrer">LINE 客服</a>}{settings.mapUrl&&<a className="secondary" href={settings.mapUrl} target="_blank" rel="noreferrer">Google 地圖導航</a>}</div></section>
+      <section id="contact" className="contact"><p className="eyebrow">CONTACT US</p><h2>把重要的日子，<br/>交給甜甜的我們。</h2><p><a href="tel:0976172288">0976-172-288</a>　高雄市鳳山區經武路353之1號</p><p className="service-hours">客服回覆時間：{settings.serviceHours}</p><p className="delivery-note">門市自取｜可協助安排 Lalamove，運費由顧客負擔</p><ContactActions settings={settings}/></section>
     </main>
     <footer><div className="brand-text footer-brand"><span className="brand-title">✿ 初甜趣</span><span className="brand-subtitle">HANDMADE DESSERT · SINCE 2026</span></div><small>© 2026 Chutian Bake. All Rights Reserved.</small></footer>
     {settings.lineUrl&&<a className="line-float" href={settings.lineUrl} target="_blank" rel="noreferrer">LINE 客服</a>}
