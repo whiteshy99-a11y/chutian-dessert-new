@@ -10,7 +10,7 @@ function taipeiCurrentMonth(){
 }
 function availableMonths(){
   const {year,month}=taipeiCurrentMonth();
-  return Array.from({length:Math.max(0,(2027-year)*12+6-month+1)},(_,i)=>{const d=new Date(Date.UTC(year,month-1+i,1));return {key:`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}`,year:d.getUTCFullYear(),month:d.getUTCMonth()+1,label:`${d.getUTCFullYear()} 年 ${d.getUTCMonth()+1} 月`}});
+  return Array.from({length:Math.max(0,(2027-year)*12+12-month+1)},(_,i)=>{const d=new Date(Date.UTC(year,month-1+i,1));return {key:`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}`,year:d.getUTCFullYear(),month:d.getUTCMonth()+1,label:`${d.getUTCFullYear()} 年 ${d.getUTCMonth()+1} 月`}});
 }
 
 const PRODUCTS = [
