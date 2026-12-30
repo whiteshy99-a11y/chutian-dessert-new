@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PRODUCTS } from "./products/catalog";
 import { WEBSITE_PLATE_FORK_PRICE, WEBSITE_PLATE_FORK_MAX } from "../lib/website-addons";
 
 function taipeiCurrentMonth(){
@@ -13,32 +14,7 @@ function availableMonths(){
   return Array.from({length:Math.max(0,(2027-year)*12+12-month+1)},(_,i)=>{const d=new Date(Date.UTC(year,month-1+i,1));return {key:`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}`,year:d.getUTCFullYear(),month:d.getUTCMonth()+1,label:`${d.getUTCFullYear()} 年 ${d.getUTCMonth()+1} 月`}});
 }
 
-const PRODUCTS = [
-  {"id":"strawberry-christmas-tree","name":"草莓聖誕樹","image":"/products/strawberry-christmas-tree.jpeg","sizes":[{"label":"6 吋","price":1480}],"ingredients":["巧克力戚風蛋糕","香草外交官蛋奶醬","新鮮草莓","滑嫩布丁","香緹鮮奶油"]},
-  {id:"strawberry-smile",name:"草莓難哄",vegetarian:true,image:"/products/strawberry-smile.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:880},{label:"8 吋",price:1280}],ingredients:["原味蛋糕","新鮮草莓","布丁","手熬草莓醬"]},
-  {id:"strawberry-chantilly",name:"草莓新鮮香緹",vegetarian:true,image:"/products/strawberry-chantilly.jpeg",sizes:[{label:"6 吋",price:880},{label:"8 吋",price:1330}],ingredients:["原味戚風蛋糕","新鮮草莓","手熬草莓果醬","滑嫩布丁"]},
-  {id:"strawberry-waterfall",name:"草莓瀑布",vegetarian:true,image:"/products/strawberry-waterfall.png",sizes:[{label:"6 吋",price:1250},{label:"8 吋",price:1680}],ingredients:["原味戚風蛋糕","兩層新鮮草莓","手熬草莓醬","香草蛋奶醬"]},
-  {"id":"strawberry-naked","name":"草莓裸蛋糕","image":"/products/strawberry-naked.jpeg","sizes":[{"label":"5 吋","price":980},{"label":"7 吋","price":1680}],"ingredients":["原味戚風蛋糕","香緹鮮奶油","新鮮草莓","滑嫩布丁","香草外交官蛋奶醬"]},
-  {id:"fruit-season",name:"水果季（水果依季節搭配）",vegetarian:true,image:"/products/fruit-season.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1250}],ingredients:["原味戚風蛋糕","當季新鮮水果","滑嫩布丁","香草外交官"]},
-  {id:"taro-flower",name:"芋泥小花",vegetarian:true,image:"/products/taro-flower.jpeg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180},{label:"10 吋",price:1780},{label:"12 吋",price:2100}],ingredients:["原味戚風蛋糕","香甜芋泥","滑嫩布丁"]},
-  {id:"green-grape-smile",name:"綠葡萄難哄",vegetarian:true,image:"/products/green-grape-smile.jpeg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180}],ingredients:["原味戚風蛋糕","無籽綠葡萄","滑嫩布丁"]},
-  {id:"green-grape",name:"綠葡萄小清新",vegetarian:true,image:"/products/green-grape.jpg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180},{label:"10 吋",price:1780}],ingredients:["原味戚風蛋糕","無籽綠葡萄","滑嫩布丁","香草外交官"]},
-  {id:"2d-cake",name:"二次元蛋糕",vegetarian:true,image:"/products/2d-cake.jpeg",sizes:[{label:"6 吋",price:880},{label:"8 吋",price:1280}],ingredients:["原味戚風蛋糕","手熬草莓果醬","滑嫩布丁"]},
-  {id:"oreo-smile",name:"操灰搭",vegetarian:true,image:"/products/oreo-smile.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:980},{label:"8 吋",price:1280}],ingredients:["可可戚風蛋糕","手熬草莓果醬","滑嫩布丁"]},
-  {id:"blueberry-chocolate-smile",name:"藍莓巧克力難哄（水果依季節搭配）",vegetarian:true,image:"/products/blueberry-chocolate-smile.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:980},{label:"8 吋",price:1280}],ingredients:["可可戚風蛋糕","手熬藍莓果醬","滑嫩布丁"]},
-  {id:"mikan-earl-grey",name:"蜜柑伯爵奶凍焙茶",nonVegetarian:true,image:"/products/mikan-earl-grey.jpeg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180}],ingredients:["焙茶戚風蛋糕","蜜柑果肉","伯爵奶凍"]},
-  {id:"black-cherry-chocolate",name:"黑櫻桃巧克力裸蛋糕",vegetarian:true,image:"/products/black-cherry-chocolate.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1250}],ingredients:["可可戚風蛋糕","巧克力香緹","黑櫻桃","巧克力脆脆"]},
-  {id:"ganache-chocolate",name:"甘納許淋面巧克力",vegetarian:true,image:"/products/ganache-chocolate.jpg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1280}],ingredients:["70% 生巧克力","布丁","巧克力戚風蛋糕"]},
-  {id:"fruit-naked",name:"水果裸蛋糕（水果依季節搭配）",vegetarian:true,image:"/products/fruit-naked.jpeg",sizes:[{label:"5 吋",price:798},{label:"7 吋",price:1288}],ingredients:["原味戚風蛋糕","當季水果","香緹鮮奶油","香草外交官奶醬"]},
-  {id:"green-grape-naked",name:"綠葡萄裸蛋糕",vegetarian:true,image:"/products/green-grape-naked.jpg",sizes:[{label:"5 吋",price:798},{label:"7 吋",price:1280}],ingredients:["無籽綠葡萄","原味戚風蛋糕","香草蛋奶醬","香緹鮮奶油"]},
-  {id:"baileys-tiramisu",name:"貝禮詩提拉米蘇",nonVegetarian:true,image:"/products/baileys-tiramisu.jpg",sizes:[{label:"8 吋",price:1200}],ingredients:["貝禮詩奶酒","手指餅乾","馬茲卡邦乳酪","可可脆脆"]},
-  {id:"fruit-basque",name:"水果焦香巴斯克（水果依季節搭配）",vegetarian:true,image:"/products/fruit-basque.jpeg",sizes:[{label:"6 吋",price:780}],ingredients:["焦香巴斯克乳酪蛋糕","當季新鮮水果","香緹鮮奶油"]},
-  {id:"lemon-cake",name:"老奶奶檸檬糖霜蛋糕",vegetarian:true,image:"/products/lemon-cake.jpeg",sizes:[{label:"6 吋",price:380}],ingredients:["檸檬蛋糕","檸檬糖霜"]},
-  {id:"blueberry-forest",name:"藍莓森林",vegetarian:true,image:"/products/blueberry-forest.jpeg",sizes:[{label:"4 吋",price:580},{label:"6 吋",price:780},{label:"8 吋",price:1180}],ingredients:["巧克力戚風蛋糕","手熬藍莓果醬","滑嫩布丁"]},
-  {id:"summer-mango",name:"夏日芒果",vegetarian:true,seasonalUnavailable:true,image:"/products/summer-mango.jpeg",sizes:[{label:"4 吋",price:680},{label:"6 吋",price:850},{label:"8 吋",price:1250}],ingredients:["原味戚風蛋糕","香草外交官醬","手熬草莓果醬","滑嫩布丁"]},
-  {id:"saint-anna",name:"聖安娜焙茶",vegetarian:true,image:"/products/saint-anna.jpeg",sizes:[{label:"6 吋",price:850},{label:"8 吋",price:1250}],ingredients:["焙茶戚風蛋糕","無籽綠葡萄","滑嫩布丁"]},
-  {id:"custom-figure",name:"客製公仔蛋糕",custom:true,image:"/products/custom-1.jpeg",gallery:["/products/custom-1.jpeg","/products/custom-2.jpeg","/products/custom-3.jpeg","/products/custom-4.jpeg","/products/custom-5.jpeg","/products/custom-6.jpeg","/products/custom-7.jpg","/products/custom-8.jpg"],sizes:[{label:"6 吋（含公仔／道具）",price:1250,suffix:"起"},{label:"8 吋（含公仔／道具）",price:1550,suffix:"起"},{label:"6 吋（公仔自備）",price:880},{label:"8 吋（公仔自備）",price:1280}],ingredients:["內餡與主題請透過官方 LINE 討論","客製道具需提前 14～30 個工作天預訂"]}
-];
+
 
 const defaultSettings = {
   closedDates:["2026-08-19"], limitedDates:[], bankName:"連線商業銀行", bankCode:"824", bankAccount:"111018312187",
@@ -123,8 +99,8 @@ function Calendar({year,month, settings, selected, onSelect, tiramisu=false, mon
 
 function ProductCard({p,onChoose}){
   return <article className={`product-card ${p.seasonalUnavailable?"seasonal-unavailable":""}`}>
-    <div className="product-photo"><img src={p.image} alt={p.name}/>{p.vegetarian&&<span className="veg-tag">蛋奶素</span>}{p.nonVegetarian&&<span className="veg-tag">葷食{p.id==="baileys-tiramisu"&&"｜需提前5天預訂"}</span>}{p.seasonalUnavailable&&<><span className="seasonal-tag">季節限定</span><span className="seasonal-x" aria-hidden="true">×</span></>}</div>
-    <div className="product-body"><h3>{p.name}</h3><p className="price-line">{priceText(p)}</p><ul>{p.ingredients.map(x=><li key={x}>{x}</li>)}</ul>
+    <div className="product-photo"><img src={p.image} alt={`初甜趣手作甜點－${p.name}`}/>{p.vegetarian&&<span className="veg-tag">蛋奶素</span>}{p.nonVegetarian&&<span className="veg-tag">葷食{p.id==="baileys-tiramisu"&&"｜需提前5天預訂"}</span>}{p.seasonalUnavailable&&<><span className="seasonal-tag">季節限定</span><span className="seasonal-x" aria-hidden="true">×</span></>}</div>
+    <div className="product-body"><h3><a href={`/products/${p.id}`}>{p.name}</a></h3><p className="price-line">{priceText(p)}</p><ul>{p.ingredients.map(x=><li key={x}>{x}</li>)}</ul>
     {p.custom?<a className="product-action" href="#contact">前往 LINE 討論 →</a>:p.seasonalUnavailable?<span className="product-action product-unavailable">季節限定 ×</span>:<button className="product-action" onClick={()=>onChoose(p.id)}>選擇此品項 →</button>}</div>
   </article>
 }
@@ -247,6 +223,10 @@ export default function Home(){
   const months=availableMonths();
   const activeMonth=months.find(m=>m.key===monthKey)||months[0];
   useEffect(()=>{if(!months.some(m=>m.key===monthKey))setMonthKey(months[0].key)},[monthKey]);
+  useEffect(()=>{
+    const id=new URLSearchParams(window.location.search).get("product");
+    if(PRODUCTS.some(p=>p.id===id&&!p.custom&&!p.seasonalUnavailable))setProductId(id);
+  },[]);
   const selectedProduct=useMemo(()=>PRODUCTS.find(p=>p.id===productId),[productId]);
   const tiramisuTooSoon=productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate();
   const cakeBodyOptions=["原味戚風蛋糕","巧克力戚風蛋糕","焙茶戚風蛋糕"];
@@ -263,6 +243,16 @@ export default function Home(){
   async function submit(e){e.preventDefault();if(productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate()){setMessage("貝禮詩提拉米蘇需提前5天預訂，請重新選擇取貨日期。");return;}const form=e.currentTarget;setSending(true);setMessage("");setOrderId("");const data=Object.fromEntries(new FormData(form).entries());try{const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,product:selectedProduct?.name||data.product,date:selected,paymentMethod:"bank",cakeBody:hasCakeBodyChoice?chosenCakeBody:"",extraStrawberry:strawberryExtraPrice>0&&extraStrawberry,plateForkQuantity})});const result=await r.json().catch(()=>({}));if(!r.ok)throw new Error(result.error||(r.status>=500?"系統暫時無法建立訂單，請洽官方 LINE 協助。":"訂單資料未通過驗證，請確認填寫內容。"));setOrderId(result.orderId||"");form.reset();setProductId("");setCakeSize("");setCakeBody("");setExtraStrawberry(false);setPlateForkQuantity(0)}catch(err){setMessage(err instanceof TypeError?"網路連線異常，請確認連線後重試；重送前請先向店家確認是否已收到訂單。":err instanceof Error?err.message:"訂單送出失敗，請洽官方 LINE 協助。") }finally{setSending(false)}}
 
   return <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({
+      "@context":"https://schema.org","@type":"Bakery",
+      "@id":"https://chutian-dessert-new.vercel.app/#bakery",
+      name:"初甜趣手作甜點",url:"https://chutian-dessert-new.vercel.app/",
+      description:"高雄鳳山手作甜點店，提供生日蛋糕、水果蛋糕、草莓蛋糕、客製造型蛋糕預訂，以及依現場品項供應的切片蛋糕與小蛋糕。",
+      image:["https://chutian-dessert-new.vercel.app/products/strawberry-waterfall-new.png","https://chutian-dessert-new.vercel.app/products/fruit-season.jpeg"],
+      logo:"https://chutian-dessert-new.vercel.app/chutian-logo.png",
+      telephone:"+886-976-172-288",
+      address:{"@type":"PostalAddress",streetAddress:"經武路353之1號",addressLocality:"鳳山區",addressRegion:"高雄市",addressCountry:"TW"}
+    }).replace(/</g,"\\u003c")}}/>
     <header><a className="brand brand-text" href="#top"><span className="brand-title">✿ 初甜趣</span><span className="brand-subtitle">HANDMADE DESSERT · SINCE 2024</span></a><nav><a href="#calendar">可訂日期</a><a href="#products">商品</a><a href="#custom">客製蛋糕</a><a href="#about">品牌故事</a><a href="#contact">聯絡我們</a></nav></header>
     <main id="top">
       {settings.announcement&&<div className="announcement">📢 {settings.announcement}</div>}
