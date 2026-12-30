@@ -99,7 +99,7 @@ function Calendar({year,month, settings, selected, onSelect, tiramisu=false, mon
 
 function ProductCard({p,onChoose}){
   return <article className={`product-card ${p.seasonalUnavailable?"seasonal-unavailable":""}`}>
-    <div className="product-photo"><img src={p.image} alt={`初甜趣手作甜點－${p.name}`}/>{p.vegetarian&&<span className="veg-tag">蛋奶素</span>}{p.nonVegetarian&&<span className="veg-tag">葷食{p.id==="baileys-tiramisu"&&"｜需提前5天預訂"}</span>}{p.seasonalUnavailable&&<><span className="seasonal-tag">季節限定</span><span className="seasonal-x" aria-hidden="true">×</span></>}</div>
+    <div className="product-photo"><img src={p.image} alt={`初甜趣手作甜點－${p.name}`} style={p.id==="strawberry-waterfall"?{transform:"scale(1.15)",transformOrigin:"50% 65%"}:undefined}/>{p.vegetarian&&<span className="veg-tag">蛋奶素</span>}{p.nonVegetarian&&<span className="veg-tag">葷食{p.id==="baileys-tiramisu"&&"｜需提前5天預訂"}</span>}{p.seasonalUnavailable&&<><span className="seasonal-tag">季節限定</span><span className="seasonal-x" aria-hidden="true">×</span></>}</div>
     <div className="product-body"><h3><a href={`/products/${p.id}`}>{p.name}</a></h3><p className="price-line">{priceText(p)}</p><ul>{p.ingredients.map(x=><li key={x}>{x}</li>)}</ul>
     {p.custom?<a className="product-action" href="#contact">前往 LINE 討論 →</a>:p.seasonalUnavailable?<span className="product-action product-unavailable">季節限定 ×</span>:<button className="product-action" onClick={()=>onChoose(p.id)}>選擇此品項 →</button>}</div>
   </article>
