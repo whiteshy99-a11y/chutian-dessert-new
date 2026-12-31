@@ -216,6 +216,39 @@ function ContactActions({settings}){
   </div>
 }
 
+function CancellationPolicy(){
+  const heading={fontSize:15,color:"var(--deep)",lineHeight:1.5,margin:"18px 0 8px"};
+  const list={margin:"8px 0 12px",paddingLeft:22,display:"grid",gap:8};
+  const keyDate={color:"#B33A32",fontWeight:700};
+  return <div style={{textAlign:"left",fontSize:14,lineHeight:1.85,color:"#745f52",overflowWrap:"anywhere",paddingTop:8}}>
+    <strong style={{display:"block",fontSize:16,color:"var(--deep)"}}>初甜趣｜訂單取消與改期須知</strong>
+    <p>為維護甜點品質，初甜趣皆依訂單提前安排食材採購、備料及製作時間。若您的行程有所變動，請儘早與我們聯繫。</p>
+    <h3 style={heading}>一、一般蛋糕取消與改期</h3>
+    <ul style={list}>
+      <li>取貨日前<strong style={keyDate}>3天（含）</strong>以前提出：可申請取消或改期。</li>
+      <li>取貨前<strong style={keyDate}>2天至取貨當日</strong>：考量蛋糕可能已開始備料或製作，恕難接受取消及退款，將協助改期。如有特殊情況，請與本店聯繫，我們將視實際情況協助處理。</li>
+      <li>改期以<strong style={keyDate}>一次</strong>為限，須於原訂取貨日起<strong style={keyDate}>一個月內</strong>完成取貨，並依本店可預約日期安排。</li>
+    </ul>
+    <p style={{background:"var(--milk)",borderRadius:6,padding:"10px 12px"}}>例如：1月10日取貨，最遲須於<strong style={keyDate}>1月7日23:59前</strong>提出取消申請。</p>
+    <h3 style={heading}>二、公仔及數位蛋糕特殊規定</h3>
+    <ul style={list}>
+      <li>公仔蛋糕：公仔完成訂購後，若因顧客個人因素取消訂單，須負擔已產生且無法退回之公仔費用，另酌收50元公仔代訂作業費。顧客可領取已訂購之公仔。</li>
+      <li>數位蛋糕：若客製圖案已開始印製，須負擔已產生且無法退回之客製印製費用。</li>
+      <li>上述蛋糕之蛋糕本體，仍適用一般蛋糕取消與改期規定。</li>
+    </ul>
+    <h3 style={heading}>三、取消與改期申請流程</h3>
+    <ol style={list}>
+      <li>透過初甜趣官方 LINE 聯繫本店。</li>
+      <li>提供訂購人姓名、訂單編號及原訂取貨日期。</li>
+      <li>告知欲取消或改期；如需改期，請提供希望更改的日期。</li>
+      <li>經本店確認後，即完成相關安排。</li>
+    </ol>
+    <p>取消及改期申請時間，以官方 LINE 收到訊息的時間為準。</p>
+    <p>本店鮮食蛋糕因保存期限較短，客製蛋糕因依顧客需求製作，經下單前告知後，不適用通訊交易七天無條件解除權。本須知不影響顧客依法享有的其他權利。</p>
+    <p>感謝您的體諒與配合，讓初甜趣能用心準備每一份甜點。🤎</p>
+  </div>;
+}
+
 export default function Home(){
   const [cakeBody,setCakeBody]=useState(""),[cakeSize,setCakeSize]=useState(""),[extraStrawberry,setExtraStrawberry]=useState(false),[monthKey,setMonthKey]=useState(()=>{const {year,month}=taipeiCurrentMonth();return `${year}-${String(month).padStart(2,"0")}`}),[settings,setSettings]=useState(defaultSettings),[selected,setSelected]=useState(""),[productId,setProductId]=useState(""),[open,setOpen]=useState(false),[sending,setSending]=useState(false),[message,setMessage]=useState(""),[orderId,setOrderId]=useState("");
   const [plateForkQuantity,setPlateForkQuantity]=useState(0);
@@ -240,7 +273,7 @@ export default function Home(){
   useEffect(()=>{let cancelled=false;fetch("/api/admin/settings",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!cancelled&&d?.popupAnnouncement)setPopupNotice(d.popupAnnouncement)}).catch(()=>{});return ()=>{cancelled=true;};},[]);
   function chooseDate(key){setSelected(key);setOpen(true);setMessage("");setOrderId("")}
   function chooseProduct(id){setProductId(id);if(id==="baileys-tiramisu"&&selected<tiramisuEarliestDate())setSelected("");document.querySelector("#calendar")?.scrollIntoView({behavior:"smooth"})}
-  async function submit(e){e.preventDefault();if(productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate()){setMessage("貝禮詩提拉米蘇需提前5天預訂，請重新選擇取貨日期。");return;}const form=e.currentTarget;setSending(true);setMessage("");setOrderId("");const data=Object.fromEntries(new FormData(form).entries());try{const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,product:selectedProduct?.name||data.product,date:selected,paymentMethod:"bank",cakeBody:hasCakeBodyChoice?chosenCakeBody:"",extraStrawberry:strawberryExtraPrice>0&&extraStrawberry,plateForkQuantity})});const result=await r.json().catch(()=>({}));if(!r.ok)throw new Error(result.error||(r.status>=500?"系統暫時無法建立訂單，請洽官方 LINE 協助。":"訂單資料未通過驗證，請確認填寫內容。"));setOrderId(result.orderId||"");form.reset();setProductId("");setCakeSize("");setCakeBody("");setExtraStrawberry(false);setPlateForkQuantity(0)}catch(err){setMessage(err instanceof TypeError?"網路連線異常，請確認連線後重試；重送前請先向店家確認是否已收到訂單。":err instanceof Error?err.message:"訂單送出失敗，請洽官方 LINE 協助。") }finally{setSending(false)}}
+  async function submit(e){e.preventDefault();if(productId==="baileys-tiramisu"&&selected<tiramisuEarliestDate()){setMessage("貝禮詩提拉米蘇需提前5天預訂，請重新選擇取貨日期。");return;}const form=e.currentTarget;const data=Object.fromEntries(new FormData(form).entries());if(data.cancellationPolicyAccepted!=="yes"){setMessage("請先閱讀並同意訂單取消與改期須知。");return;}delete data.cancellationPolicyAccepted;setSending(true);setMessage("");setOrderId("");try{const r=await fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,product:selectedProduct?.name||data.product,date:selected,paymentMethod:"bank",cakeBody:hasCakeBodyChoice?chosenCakeBody:"",extraStrawberry:strawberryExtraPrice>0&&extraStrawberry,plateForkQuantity})});const result=await r.json().catch(()=>({}));if(!r.ok)throw new Error(result.error||(r.status>=500?"系統暫時無法建立訂單，請洽官方 LINE 協助。":"訂單資料未通過驗證，請確認填寫內容。"));setOrderId(result.orderId||"");form.reset();setProductId("");setCakeSize("");setCakeBody("");setExtraStrawberry(false);setPlateForkQuantity(0)}catch(err){setMessage(err instanceof TypeError?"網路連線異常，請確認連線後重試；重送前請先向店家確認是否已收到訂單。":err instanceof Error?err.message:"訂單送出失敗，請洽官方 LINE 協助。") }finally{setSending(false)}}
 
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({
@@ -268,7 +301,7 @@ export default function Home(){
 
       <section id="about" className="about"><div className="logo-mark brand-text about-brand"><span className="brand-title">✿ 初甜趣</span><span className="brand-subtitle">HANDMADE DESSERT · SINCE 2026</span></div><div><p className="eyebrow">ABOUT CHUTIAN</p><h2>奶油不甜膩，<br/>是我們的招牌。</h2><p>客人常說：「甜而不膩」、「奶油很綿密」、「奶香很濃郁」、「蛋糕體濕潤」。</p><p>初甜趣堅持使用動物性鮮奶油、不使用植物性鮮奶油，搭配新鮮水果、日本進口麵粉、嚴選茶粉與天然食材，以減糖配方完成每一份甜點。</p></div></section>
 
-      <section className="section faq" id="faq"><p className="eyebrow">ORDER INFORMATION</p><h2>訂購與取貨</h2><div className="faq-grid"><details><summary>取貨方式</summary><p>門市自取為主，如有配送需求，可協助安排 Lalamove，運費由顧客自行負擔。</p></details><details><summary>送出表單就代表訂單成立嗎？</summary><p>送出訂單後，請加入 LINE 客服提供訂單編號、上傳付款截圖，經店家確認後訂單才會成立。</p></details><details><summary>客製蛋糕多久前預訂？</summary><p>客製道具需至少提前 14～30 個工作天預訂，並先透過官方 LINE 討論主題、造型與報價。</p></details><details><summary>付款方式</summary><p>銀行轉帳匯款</p></details><details><summary>訂購流程</summary><p>Step 1　填寫訂購資料並送出訂單<br/>Step 2　加入官方 LINE 客服<br/>Step 3　傳送訂單編號完成綁定<br/>Step 4　上傳匯款資訊（截圖），待店家確認後訂單成立</p></details></div></section>
+      <section className="section faq" id="faq"><p className="eyebrow">ORDER INFORMATION</p><h2>訂購與取貨</h2><div className="faq-grid"><details><summary>取貨方式</summary><p>門市自取為主，如有配送需求，可協助安排 Lalamove，運費由顧客自行負擔。</p></details><details><summary>送出表單就代表訂單成立嗎？</summary><p>送出訂單後，請加入 LINE 客服提供訂單編號、上傳付款截圖，經店家確認後訂單才會成立。</p></details><details><summary>客製蛋糕多久前預訂？</summary><p>客製道具需至少提前 14～30 個工作天預訂，並先透過官方 LINE 討論主題、造型與報價。</p></details><details><summary>付款方式</summary><p>銀行轉帳匯款</p></details><details><summary>訂購流程</summary><p>Step 1　填寫訂購資料並送出訂單<br/>Step 2　加入官方 LINE 客服<br/>Step 3　傳送訂單編號完成綁定<br/>Step 4　上傳匯款資訊（截圖），待店家確認後訂單成立</p></details><details><summary>訂單取消與改期須知</summary><CancellationPolicy/></details></div></section>
 
       <section id="contact" className="contact"><p className="eyebrow">CONTACT US</p><h2>把重要的日子，<br/>交給甜甜的我們。</h2><p><a href="tel:0976172288">0976-172-288</a>　高雄市鳳山區經武路353之1號</p><p className="service-hours">客服回覆時間：{settings.serviceHours}</p><p className="delivery-note">門市自取｜可協助安排 Lalamove，運費由顧客負擔</p><ContactActions settings={settings}/></section>
     </main>
@@ -307,7 +340,15 @@ export default function Home(){
       <div className="two"><label>姓名<input name="name" required/></label><label>電話<input name="phone" inputMode="tel" required/></label></div><label>LINE 顯示名稱<input name="lineName" placeholder="方便店家核對聯絡"/></label>
       <div className="payment-summary"><span>付款方式</span><strong>銀行轉帳匯款</strong></div>
       <div className="bank-card"><h3>銀行匯款資訊</h3><p><b>銀行：</b>{settings.bankName}</p><p><b>代碼：</b>{settings.bankCode}</p><p><b>帳號：</b>{settings.bankAccount}</p><button type="button" className="copy-bank" onClick={()=>navigator.clipboard?.writeText(settings.bankAccount)}>複製帳號</button><small>送出訂單後，請加入 LINE 客服並提供訂單編號、上傳付款截圖；經店家確認後訂單才會成立。</small></div>
-      <label>蛋糕文字／蠟燭／盤叉／其他備註<textarea name="note" rows="4"/></label><label className="agree"><input type="checkbox" required/>我了解送出後仍須由店家確認，才算正式成立訂單。</label>{message&&<div className="form-error">{message}</div>}<button className="primary submit" disabled={sending||tiramisuTooSoon}>{sending?"傳送中…":"送出訂單"}</button>
+      <label>蛋糕文字／蠟燭／盤叉／其他備註<textarea name="note" rows="4"/></label><label className="agree"><input type="checkbox" required/>我了解送出後仍須由店家確認，才算正式成立訂單。</label>
+      <div style={{display:"grid",gap:10,border:"1px solid var(--line)",background:"var(--milk)",borderRadius:8,padding:"12px 14px"}}>
+        <label className="agree"><input type="checkbox" name="cancellationPolicyAccepted" value="yes" required style={{width:18,height:18,accentColor:"var(--coffee)"}}/>我已閱讀並同意訂單取消與改期須知。</label>
+        <details style={{textAlign:"left",minWidth:0}}>
+          <summary style={{color:"var(--coffee)",cursor:"pointer",fontSize:14,textDecoration:"underline",padding:"4px 0"}}>查看完整訂單取消與改期須知</summary>
+          <CancellationPolicy/>
+        </details>
+      </div>
+      {message&&<div className="form-error">{message}</div>}<button className="primary submit" disabled={sending||tiramisuTooSoon}>{sending?"傳送中…":"送出訂單"}</button>
     </form></>}</div></div>}
   </>
 }
